@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>数式クエスト: Equation Front</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">Openfront-inspired math RTS prototype</p>
+          <h1>数式クエスト: Equation Front</h1>
+          <p class="subtitle">
+            数式を強化して領土を押し広げる、リアルタイム陣取りバトル。
+            `y = x` から始めて、三角関数・極限・積分・mol まで飲み込みます。
+          </p>
+        </div>
+        <div class="masthead-actions">
+          <label class="inline-field">
+            <span>速度</span>
+            <select id="speedSelect">
+              <option value="0.8">0.8x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.35">1.35x</option>
+              <option value="1.7">1.7x</option>
+            </select>
+          </label>
+          <button id="restartBtn" class="ghost-button" type="button">対局設定</button>
+        </div>
+      </header>
+
+      <main class="arena-layout">
+        <section class="board-panel panel">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Frontline</p>
+              <h2>領土マップ</h2>
+            </div>
+            <div class="panel-heading-meta">
+              <div>
+                <span class="meta-label">勝利条件</span>
+                <strong id="victoryLabel">58%</strong>
+              </div>
+              <div>
+                <span class="meta-label">時間</span>
+                <strong id="timeLabel">00:00</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="board-frame">
+            <div id="mapGrid" class="map-grid" role="grid" aria-label="territory map"></div>
+          </div>
+
+          <div class="board-footer">
+            <div>
+              <p class="small-label">戦況ログ</p>
+              <ul id="eventLog" class="event-log"></ul>
+            </div>
+            <div>
+              <p class="small-label">セル詳細</p>
+              <div id="hoverCard" class="hover-card">
+                マップのセルにカーソルを載せると、安定度や周囲の圧力を表示します。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="sidebar">
+          <section class="panel">
+            <div class="panel-heading compact">
+              <div>
+                <p class="panel-kicker">Player</p>
+                <h2>あなたの式</h2>
+              </div>
+              <div id="territoryLabel" class="pill">0 / 0</div>
+            </div>
+
+            <div class="formula-block">
+              <div class="formula-label-row">
+                <span class="formula-caption">現在の数式</span>
+                <span id="capturedCount" class="pill subtle">奪取 0</span>
+              </div>
+              <div id="playerFormula" class="formula-text">y = x</div>
+            </div>
+
+            <div class="stat-stack">
+              <div class="stat-row">
+                <div class="stat-head">
+                  <span>証明力</span>
+                  <strong id="proofLabel">0</strong>
+                </div>
+                <div class="meter proof-meter">
+                  <div id="proofBar" class="meter-fill"></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <div class="stat-head">
+                  <span>式難度</span>
+                  <strong id="difficultyLabel">0</strong>
+                </div>
+                <div class="meter difficulty-meter">
+                  <div id="difficultyBar" class="meter-fill"></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <div class="stat-head">
+                  <span>解析精度</span>
+                  <strong id="analysisLabel">0%</strong>
+                </div>
+                <div class="meter analysis-meter">
+                  <div id="analysisBar" class="meter-fill"></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <div class="stat-head">
+                  <span>前線圧</span>
+                  <strong id="pressureLabel">0</strong>
+                </div>
+                <div class="meter pressure-meter">
+                  <div id="pressureBar" class="meter-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stance-box">
+              <p class="small-label">戦術スタンス</p>
+              <div class="stance-buttons" id="stanceButtons">
+                <button type="button" data-stance="expand">展開</button>
+                <button type="button" data-stance="fortify">堅守</button>
+                <button type="button" data-stance="surge">突破</button>
+              </div>
+              <p id="focusLabel" class="focus-label">前線フォーカス: 未設定</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading compact">
+              <div>
+                <p class="panel-kicker">Intel</p>
+                <h2>敵式の推定</h2>
+              </div>
+            </div>
+            <div id="enemyList" class="enemy-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading compact">
+              <div>
+                <p class="panel-kicker">Runes</p>
+                <h2>数式ショップ</h2>
+              </div>
+              <div class="pill subtle">通貨: 証明力</div>
+            </div>
+            <div id="shopGrid" class="shop-grid"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading compact">
+              <div>
+                <p class="panel-kicker">Archive</p>
+                <h2>奪取した数式</h2>
+              </div>
+            </div>
+            <div id="capturedArchive" class="archive-list empty-state">
+              まだ敵の数式は奪取していません。
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <section id="overlay" class="overlay visible" aria-modal="true" role="dialog">
+      <div class="overlay-card">
+        <p class="overlay-kicker">Launch Match</p>
+        <h2>CPU戦を開始</h2>
+        <p class="overlay-copy">
+          最初は `y = x` からスタートします。中立地帯を広げつつ、証明力で数式を強化し、
+          敵より難しい式で前線を押し切ってください。
+        </p>
+
+        <div class="config-grid">
+          <label class="field">
+            <span>CPU難易度</span>
+            <select id="difficultySelect">
+              <option value="easy">入門</option>
+              <option value="normal" selected>標準</option>
+              <option value="hard">教授</option>
+              <option value="oracle">Oracle</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>CPU人数</span>
+            <select id="cpuCountSelect">
+              <option value="2">2人</option>
+              <option value="3" selected>3人</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="oracle-box">
+          <div>
+            <p class="small-label">OpenAI Oracle CPU</p>
+            <strong id="oracleStatus">ローカルサーバー未確認</strong>
+          </div>
+          <p id="oracleDetail" class="oracle-detail">
+            `python server.py` で起動すると Oracle CPU を有効化できます。キーが無い場合は通常AIで続行します。
+          </p>
+        </div>
+
+        <div class="lobby-notes">
+          <p>操作: 敵または中立の隣接セルをクリックして前線フォーカスを指定。</p>
+          <p>難度が上がるほど、敵式の推定バーの誤差が減っていきます。</p>
+          <p>敵を全滅させると、その数式を自分の式に吸収できます。</p>
+        </div>
+
+        <div class="overlay-actions">
+          <button id="startMatchBtn" class="primary-button" type="button">対局を始める</button>
+        </div>
+      </div>
+    </section>
+
+    <script src="app.js"></script>
+  </body>
+</html>
