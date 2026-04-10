@@ -9,17 +9,18 @@
   <body>
     <div class="page-shell">
       <header class="masthead">
-        <div>
-          <p class="eyebrow">Openfront-inspired math RTS prototype</p>
+        <div class="brand-block">
+          <p class="eyebrow">Openfront-inspired math territory RTS</p>
           <h1>数式クエスト: Equation Front</h1>
           <p class="subtitle">
-            数式を強化して領土を押し広げる、リアルタイム陣取りバトル。
-            `y = x` から始めて、三角関数・極限・積分・mol まで飲み込みます。
+            数式の難しさで前線を押し上げるリアルタイム陣取りバトル。
+            `y = x` から始めて、証明ポイントで数式を増築し、敵の式より複雑にして領土を奪います。
           </p>
         </div>
+
         <div class="masthead-actions">
           <label class="inline-field">
-            <span>速度</span>
+            <span>ゲーム速度</span>
             <select id="speedSelect">
               <option value="0.8">0.8x</option>
               <option value="1" selected>1.0x</option>
@@ -27,6 +28,7 @@
               <option value="1.7">1.7x</option>
             </select>
           </label>
+          <button id="tutorialBtn" class="ghost-button" type="button">チュートリアル</button>
           <button id="restartBtn" class="ghost-button" type="button">対局設定</button>
         </div>
       </header>
@@ -36,7 +38,7 @@
           <div class="panel-heading">
             <div>
               <p class="panel-kicker">Frontline</p>
-              <h2>領土マップ</h2>
+              <h2>戦場マップ</h2>
             </div>
             <div class="panel-heading-meta">
               <div>
@@ -44,25 +46,50 @@
                 <strong id="victoryLabel">58%</strong>
               </div>
               <div>
-                <span class="meta-label">時間</span>
+                <span class="meta-label">対局時間</span>
                 <strong id="timeLabel">00:00</strong>
               </div>
             </div>
           </div>
 
-          <div class="board-frame">
-            <div id="mapGrid" class="map-grid" role="grid" aria-label="territory map"></div>
+          <div class="board-insights">
+            <article id="playerBaseCard" class="insight-card accent-player">
+              <p class="small-label">あなたの本拠</p>
+              <strong id="playerBaseLabel">未配置</strong>
+              <span id="playerBaseDetail">青緑の HQ があなたのスタート地点です。</span>
+            </article>
+            <article id="frontTargetCard" class="insight-card accent-focus">
+              <p class="small-label">前線フォーカス</p>
+              <strong id="frontTargetLabel">未設定</strong>
+              <span id="focusHintLabel">隣接セルをクリックすると攻め先を集中できます。</span>
+            </article>
+            <article id="shopSummaryCard" class="insight-card accent-shop">
+              <p class="small-label">式を追加できる数</p>
+              <strong id="affordableCountLabel">0個</strong>
+              <span id="shopStatus">証明ポイントを貯めると、ここにおすすめ追加が出ます。</span>
+            </article>
+          </div>
+
+          <div id="mapLegend" class="map-legend"></div>
+
+          <div class="grid-shell">
+            <div class="axis axis-corner"></div>
+            <div id="columnAxis" class="axis axis-top"></div>
+            <div id="rowAxis" class="axis axis-left"></div>
+            <div class="board-frame">
+              <div id="mapGrid" class="map-grid" role="grid" aria-label="territory map"></div>
+            </div>
           </div>
 
           <div class="board-footer">
-            <div>
+            <div class="footer-card">
               <p class="small-label">戦況ログ</p>
               <ul id="eventLog" class="event-log"></ul>
             </div>
-            <div>
-              <p class="small-label">セル詳細</p>
+            <div class="footer-card">
+              <p class="small-label">セル情報</p>
               <div id="hoverCard" class="hover-card">
-                マップのセルにカーソルを載せると、安定度や周囲の圧力を表示します。
+                セルにカーソルを合わせると、その地点の安定度や流入圧を表示します。
               </div>
             </div>
           </div>
@@ -73,23 +100,29 @@
             <div class="panel-heading compact">
               <div>
                 <p class="panel-kicker">Player</p>
-                <h2>あなたの式</h2>
+                <h2>あなたの数式</h2>
               </div>
               <div id="territoryLabel" class="pill">0 / 0</div>
             </div>
 
             <div class="formula-block">
               <div class="formula-label-row">
-                <span class="formula-caption">現在の数式</span>
+                <span class="formula-caption">現在の式</span>
                 <span id="capturedCount" class="pill subtle">奪取 0</span>
               </div>
               <div id="playerFormula" class="formula-text">y = x</div>
+              <div id="formulaTokens" class="token-strip">
+                <span class="token-chip empty">まだ追加されていません</span>
+              </div>
+              <p id="recentRuneLabel" class="formula-note">
+                ショップで「追加する」を押すと、ここに組み込んだ記号が並びます。
+              </p>
             </div>
 
             <div class="stat-stack">
               <div class="stat-row">
                 <div class="stat-head">
-                  <span>証明力</span>
+                  <span>証明ポイント</span>
                   <strong id="proofLabel">0</strong>
                 </div>
                 <div class="meter proof-meter">
@@ -140,7 +173,7 @@
             <div class="panel-heading compact">
               <div>
                 <p class="panel-kicker">Intel</p>
-                <h2>敵式の推定</h2>
+                <h2>敵の式推定</h2>
               </div>
             </div>
             <div id="enemyList" class="enemy-list"></div>
@@ -150,10 +183,13 @@
             <div class="panel-heading compact">
               <div>
                 <p class="panel-kicker">Runes</p>
-                <h2>数式ショップ</h2>
+                <h2>ポイントで式を追加</h2>
               </div>
-              <div class="pill subtle">通貨: 証明力</div>
+              <div class="pill subtle">通貨: 証明ポイント</div>
             </div>
+            <p class="section-note">
+              ボタンを押すと、数式に記号や関数が追加されます。安いものから 1 つずつ足すのがおすすめです。
+            </p>
             <div id="shopGrid" class="shop-grid"></div>
           </section>
 
@@ -172,13 +208,39 @@
       </main>
     </div>
 
+    <section id="tutorialPanel" class="tutorial-panel" aria-live="polite">
+      <div class="tutorial-header">
+        <div>
+          <p class="overlay-kicker">Quick Guide</p>
+          <h3 id="tutorialTitle">数式バトルの基本</h3>
+        </div>
+        <span id="tutorialStepLabel" class="pill subtle">1 / 5</span>
+      </div>
+      <div class="tutorial-progress">
+        <span id="tutorialProgressBar"></span>
+      </div>
+      <p id="tutorialCopy" class="tutorial-copy">
+        まずは青緑色の HQ があなたの本拠です。そこから隣接地へ広がっていきます。
+      </p>
+      <p id="tutorialAction" class="tutorial-action">
+        見つからないときは「あなたの本拠」のカードと、マップ上で光る HQ を見比べてください。
+      </p>
+      <div class="tutorial-actions">
+        <button id="tutorialSkipBtn" class="ghost-button" type="button">閉じる</button>
+        <div class="tutorial-nav">
+          <button id="tutorialPrevBtn" class="ghost-button" type="button">戻る</button>
+          <button id="tutorialNextBtn" class="primary-button" type="button">次へ</button>
+        </div>
+      </div>
+    </section>
+
     <section id="overlay" class="overlay visible" aria-modal="true" role="dialog">
       <div class="overlay-card">
         <p class="overlay-kicker">Launch Match</p>
         <h2>CPU戦を開始</h2>
         <p class="overlay-copy">
-          最初は `y = x` からスタートします。中立地帯を広げつつ、証明力で数式を強化し、
-          敵より難しい式で前線を押し切ってください。
+          開始時は `y = x` です。まずは証明ポイントを貯め、安い記号から式に追加してみてください。
+          青緑の HQ があなた、赤・橙・青が CPU、灰色は中立地帯です。
         </p>
 
         <div class="config-grid">
@@ -207,14 +269,14 @@
             <strong id="oracleStatus">ローカルサーバー未確認</strong>
           </div>
           <p id="oracleDetail" class="oracle-detail">
-            `python server.py` で起動すると Oracle CPU を有効化できます。キーが無い場合は通常AIで続行します。
+            `python server.py` で起動すると Oracle CPU を有効化できます。キー未設定でも通常 CPU で遊べます。
           </p>
         </div>
 
         <div class="lobby-notes">
-          <p>操作: 敵または中立の隣接セルをクリックして前線フォーカスを指定。</p>
-          <p>難度が上がるほど、敵式の推定バーの誤差が減っていきます。</p>
-          <p>敵を全滅させると、その数式を自分の式に吸収できます。</p>
+          <p>マップでは、光る HQ が本拠です。</p>
+          <p>ショップの「追加する」で、ポイントを使って数式に機能を足せます。</p>
+          <p>敵や中立の隣接セルをクリックすると、その地点に攻撃を集中できます。</p>
         </div>
 
         <div class="overlay-actions">

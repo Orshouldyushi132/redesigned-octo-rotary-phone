@@ -13,6 +13,39 @@
     [0, -1],
   ];
 
+  const TUTORIAL_STEPS = [
+    {
+      title: "まずは自分の本拠を見る",
+      copy: "青緑色の領地があなたです。特に光っている HQ が本拠で、ここが“自分の位置”の目印になります。",
+      action: "「あなたの本拠」カードと、マップ上の HQ 表示を見比べると見失いにくいです。",
+      targetId: "playerBaseCard",
+    },
+    {
+      title: "証明ポイントで式を強化",
+      copy: "左下の証明ポイントが通貨です。時間経過と領土数で増え、ショップのルーン購入に使います。",
+      action: "まずは 18pt の `+ a` や `+ b` を押して、式に追加してみてください。",
+      targetId: "shopSummaryCard",
+    },
+    {
+      title: "ショップで数式に追加する",
+      copy: "「追加する」を押すと、その記号や関数が実際に `y = ...` に組み込まれます。追加した記号はチップでも確認できます。",
+      action: "式欄のすぐ下に並ぶチップが、いままで追加した要素です。",
+      targetId: "shopGrid",
+    },
+    {
+      title: "攻め先はクリックで指定",
+      copy: "自分の領地に隣接した敵・中立セルをクリックすると、その地点へ前線フォーカスを設定できます。",
+      action: "フォーカス中のセルは黄色いリングで光ります。迷ったら中立地帯から広げるのが安全です。",
+      targetId: "frontTargetCard",
+    },
+    {
+      title: "敵の難しさを読む",
+      copy: "敵の式難度は最初はざっくり推定ですが、`ln` や `lim` などで解析精度を上げるとバーの誤差が減ります。",
+      action: "終盤は、難度推定を見ながら弱い敵の前線を狙うと勝ちやすいです。",
+      targetId: "enemyList",
+    },
+  ];
+
   const OWNER_META = {
     human: { color: "#53c5b9", short: "YOU" },
     ai1: { color: "#f05d5e", short: "SIN" },
@@ -331,6 +364,14 @@
   const dom = {};
   const boardRefs = [];
   let state = null;
+  let bootstrapConfig = {
+    autobuyRuneId: null,
+  };
+  let tutorialState = {
+    open: false,
+    step: 0,
+    seen: false,
+  };
   let oracleStatus = {
     available: false,
     checked: false,
@@ -342,20 +383,28 @@
   document.addEventListener("DOMContentLoaded", init);
 
   function init() {
+    tutorialState.seen = readTutorialSeen();
     cacheDom();
     buildBoard();
+    buildAxes();
     bindDomEvents();
     refreshOracleStatus();
     renderStaticShop();
     renderPlaceholderPanels();
     applyQueryBootstrap();
+    renderTutorial();
   }
 
   function cacheDom() {
     dom.mapGrid = document.getElementById("mapGrid");
+    dom.columnAxis = document.getElementById("columnAxis");
+    dom.rowAxis = document.getElementById("rowAxis");
+    dom.mapLegend = document.getElementById("mapLegend");
     dom.enemyList = document.getElementById("enemyList");
     dom.shopGrid = document.getElementById("shopGrid");
     dom.playerFormula = document.getElementById("playerFormula");
+    dom.formulaTokens = document.getElementById("formulaTokens");
+    dom.recentRuneLabel = document.getElementById("recentRuneLabel");
     dom.proofLabel = document.getElementById("proofLabel");
     dom.difficultyLabel = document.getElementById("difficultyLabel");
     dom.analysisLabel = document.getElementById("analysisLabel");
@@ -366,6 +415,12 @@
     dom.eventLog = document.getElementById("eventLog");
     dom.hoverCard = document.getElementById("hoverCard");
     dom.focusLabel = document.getElementById("focusLabel");
+    dom.playerBaseLabel = document.getElementById("playerBaseLabel");
+    dom.playerBaseDetail = document.getElementById("playerBaseDetail");
+    dom.frontTargetLabel = document.getElementById("frontTargetLabel");
+    dom.focusHintLabel = document.getElementById("focusHintLabel");
+    dom.affordableCountLabel = document.getElementById("affordableCountLabel");
+    dom.shopStatus = document.getElementById("shopStatus");
     dom.timeLabel = document.getElementById("timeLabel");
     dom.victoryLabel = document.getElementById("victoryLabel");
     dom.proofBar = document.getElementById("proofBar");
@@ -383,10 +438,21 @@
     dom.restartBtn = document.getElementById("restartBtn");
     dom.speedSelect = document.getElementById("speedSelect");
     dom.stanceButtons = document.getElementById("stanceButtons");
+    dom.tutorialBtn = document.getElementById("tutorialBtn");
+    dom.tutorialPanel = document.getElementById("tutorialPanel");
+    dom.tutorialTitle = document.getElementById("tutorialTitle");
+    dom.tutorialCopy = document.getElementById("tutorialCopy");
+    dom.tutorialAction = document.getElementById("tutorialAction");
+    dom.tutorialStepLabel = document.getElementById("tutorialStepLabel");
+    dom.tutorialProgressBar = document.getElementById("tutorialProgressBar");
+    dom.tutorialPrevBtn = document.getElementById("tutorialPrevBtn");
+    dom.tutorialNextBtn = document.getElementById("tutorialNextBtn");
+    dom.tutorialSkipBtn = document.getElementById("tutorialSkipBtn");
   }
 
   function bindDomEvents() {
     dom.startMatchBtn.addEventListener("click", startMatch);
+    dom.tutorialBtn.addEventListener("click", () => openTutorial(true));
 
     dom.restartBtn.addEventListener("click", () => {
       stopLoop();
@@ -425,6 +491,33 @@
       buyRune(human, button.dataset.runeId, false);
       render();
     });
+
+    dom.tutorialPrevBtn.addEventListener("click", () => {
+      tutorialState.step = Math.max(0, tutorialState.step - 1);
+      renderTutorial();
+    });
+
+    dom.tutorialNextBtn.addEventListener("click", () => {
+      if (tutorialState.step >= TUTORIAL_STEPS.length - 1) {
+        closeTutorial(true);
+        return;
+      }
+      tutorialState.step += 1;
+      renderTutorial();
+    });
+
+    dom.tutorialSkipBtn.addEventListener("click", () => closeTutorial(true));
+  }
+
+  function buildAxes() {
+    const columnLabels = Array.from({ length: GRID.cols }, (_, index) =>
+      `<span class="axis-cell">${String.fromCharCode(65 + index)}</span>`,
+    ).join("");
+    const rowLabels = Array.from({ length: GRID.rows }, (_, index) =>
+      `<span class="axis-cell">${index + 1}</span>`,
+    ).join("");
+    dom.columnAxis.innerHTML = columnLabels;
+    dom.rowAxis.innerHTML = rowLabels;
   }
 
   function buildBoard() {
@@ -441,9 +534,11 @@
         button.dataset.owner = "neutral";
         button.innerHTML = `
           <div class="cell-content">
+            <span class="cell-coordinate">${describeAxisCoordinate(x, y)}</span>
             <span class="cell-owner">N</span>
             <span class="cell-value">--</span>
           </div>
+          <div class="cell-badge"></div>
           <div class="cell-stability"><span></span></div>
         `;
         button.addEventListener("mouseenter", () => {
@@ -464,6 +559,7 @@
           button,
           ownerLabel: button.querySelector(".cell-owner"),
           valueLabel: button.querySelector(".cell-value"),
+          badgeLabel: button.querySelector(".cell-badge"),
           stabilityFill: button.querySelector(".cell-stability > span"),
         };
       }
@@ -485,7 +581,7 @@
             難度 +${formatStat(rune.complexity)} / 前線圧 +${formatStat(rune.attack)} /
             解析 +${formatStat(rune.analysis)}
           </small>
-          <button type="button" data-rune-id="${rune.id}">購入</button>
+          <button type="button" data-rune-id="${rune.id}">追加する</button>
         </article>
       `;
     }).join("");
@@ -503,6 +599,19 @@
       </div>
     `;
     dom.eventLog.innerHTML = "<li>対局設定を選んで、CPU戦を開始してください。</li>";
+    dom.mapLegend.innerHTML = `
+      <span class="legend-chip"><span class="legend-dot" style="background: ${OWNER_META.human.color}"></span>あなた</span>
+      <span class="legend-chip"><span class="legend-dot" style="background: ${OWNER_META.ai1.color}"></span>CPU</span>
+      <span class="legend-chip"><span class="legend-dot" style="background: #dbe3e8"></span>中立</span>
+    `;
+    dom.playerBaseLabel.textContent = "未配置";
+    dom.playerBaseDetail.textContent = "青緑の HQ があなたのスタート地点です。";
+    dom.frontTargetLabel.textContent = "未設定";
+    dom.focusHintLabel.textContent = "隣接セルをクリックすると攻め先を固定できます。";
+    dom.affordableCountLabel.textContent = "0個";
+    dom.shopStatus.textContent = "試合開始後、証明ポイントで式を追加できます。";
+    dom.formulaTokens.innerHTML = '<span class="token-chip empty">まだ追加されていません</span>';
+    dom.recentRuneLabel.textContent = "ショップでルーンを追加すると、ここに履歴が出ます。";
     renderHoverCard();
     updateOracleUi();
     updateStanceButtons("expand");
@@ -512,6 +621,8 @@
     dom.overlayTitle.textContent = title;
     dom.overlayCopy.textContent = copy;
     dom.overlay.classList.add("visible");
+    tutorialState.open = false;
+    renderTutorial();
   }
 
   function applyQueryBootstrap() {
@@ -536,6 +647,9 @@
     }
     if (params.get("autostart") === "1") {
       setTimeout(startMatch, 60);
+    }
+    if (params.has("autobuy")) {
+      bootstrapConfig.autobuyRuneId = params.get("autobuy");
     }
   }
 
@@ -591,10 +705,22 @@
       pushEvent(`Oracle CPU が有効です。モデル: ${oracleStatus.model || "OpenAI"}`);
     }
 
-    pushEvent(`${preset.label} マッチ開始。証明力を貯めて式を育成してください。`);
+    pushEvent(`${preset.label} マッチ開始。証明ポイントを貯めて式を育成してください。`);
     recalcHumanEstimates();
     hideOverlay();
     render();
+    if (bootstrapConfig.autobuyRuneId && RUNE_BY_ID[bootstrapConfig.autobuyRuneId]) {
+      const runeId = bootstrapConfig.autobuyRuneId;
+      bootstrapConfig.autobuyRuneId = null;
+      const human = getHumanPlayer();
+      if (human) {
+        buyRune(human, runeId, false);
+        render();
+      }
+    }
+    if (!tutorialState.seen) {
+      openTutorial(false);
+    }
     state.animationFrameId = requestAnimationFrame(gameLoop);
   }
 
@@ -617,6 +743,7 @@
         rhs: "x",
         tokens: [],
         capturedFormulas: [],
+        lastPurchasedRuneId: null,
         stance: "expand",
         focusCellId: null,
         alive: true,
@@ -646,6 +773,7 @@
         rhs: "x",
         tokens: [],
         capturedFormulas: [],
+        lastPurchasedRuneId: null,
         stance: "expand",
         focusCellId: null,
         alive: true,
@@ -1260,10 +1388,11 @@
     }
     player.proof -= rune.cost;
     player.tokens.push(rune.id);
+    player.lastPurchasedRuneId = rune.id;
     player.rhs = rune.apply(player.rhs);
     refreshPlayerStats(player);
     if (!silent || player.isHuman || rune.cost >= 78) {
-      pushEvent(`${player.name} が ${rune.label} を追加`);
+      pushEvent(`${player.name} が ${rune.label} を式に追加`);
     }
     return true;
   }
@@ -1388,15 +1517,18 @@
     if (!state) {
       renderStaticShop();
       renderHoverCard();
+      renderTutorial();
       return;
     }
     renderBoard();
+    renderMapMeta();
     renderPlayerPanel();
     renderEnemyPanel();
     renderShopPanel();
     renderArchive();
     renderEventLog();
     renderHoverCard();
+    renderTutorial();
     dom.timeLabel.textContent = formatTime(state.elapsedMs);
   }
 
@@ -1415,12 +1547,68 @@
       ref.button.classList.toggle("is-frontier", isFrontier(cell.id));
       ref.button.classList.toggle("is-capital", Boolean(cell.coreFor && cell.ownerId === cell.coreFor));
       ref.button.classList.toggle("is-focused", focusOwners.has(`human:${cell.id}`));
+      ref.button.classList.toggle("is-human-cell", cell.ownerId === "human");
+      ref.button.classList.toggle("is-human-capital", cell.ownerId === "human" && cell.coreFor === "human");
+      ref.button.classList.toggle("is-threatened", cell.ownerId === "human" && isHumanCellThreatened(cell.id));
       const owner = cell.ownerId ? getPlayer(cell.ownerId) : null;
       ref.ownerLabel.textContent = owner ? owner.short : "N";
       ref.valueLabel.textContent = cell.ownerId ? String(round(cell.garrison)) : String(round(cell.stability));
+      ref.badgeLabel.textContent = cell.coreFor && cell.ownerId === cell.coreFor ? "HQ" : "";
+      ref.button.setAttribute("aria-label", buildCellAriaLabel(cell, owner));
       ref.stabilityFill.style.width = `${clamp(cell.stability, 0, 100)}%`;
       ref.button.style.transform = cell.capturePulse > 0 ? `scale(${1 + cell.capturePulse * 0.04})` : "";
     }
+  }
+
+  function renderMapMeta() {
+    const human = getHumanPlayer();
+    const counts = getTerritoryCounts();
+    const affordable = RUNE_CATALOG.filter((rune) => canBuyRune(human, rune));
+    const nextRune = RUNE_CATALOG.find((rune) => rune.cost > human.proof) || RUNE_CATALOG[RUNE_CATALOG.length - 1];
+    const capitalCell = human.capitalCellId != null ? state.cells[human.capitalCellId] : null;
+    const capitalHeld = Boolean(capitalCell && capitalCell.ownerId === human.id);
+    const focusCell = human.focusCellId != null ? state.cells[human.focusCellId] : null;
+
+    dom.playerBaseLabel.textContent = capitalCell ? describeCellLong(capitalCell) : "未配置";
+    dom.playerBaseDetail.textContent = capitalHeld
+      ? "青緑の HQ があなたの位置です。"
+      : "本拠が奪われています。取り返しましょう。";
+    dom.frontTargetLabel.textContent = focusCell ? describeCellLong(focusCell) : "未設定";
+    dom.focusHintLabel.textContent = focusCell
+      ? `${describeTargetOwner(focusCell)}に圧力を集中中`
+      : "隣接する敵か中立セルをクリックして設定します。";
+    dom.affordableCountLabel.textContent = `${affordable.length}個`;
+    dom.shopStatus.textContent = affordable.length
+      ? `いま追加可能: ${affordable.slice(0, 2).map((rune) => rune.label).join(" / ")}`
+      : `次は ${nextRune.label} まであと ${Math.max(1, Math.ceil(nextRune.cost - human.proof))}pt`;
+
+    const legendEntries = [
+      {
+        color: OWNER_META.human.color,
+        label: `あなた ${counts.human || 0}領地`,
+      },
+      ...state.players
+        .filter((player) => player.id !== "human")
+        .map((player) => ({
+          color: OWNER_META[player.id].color,
+          label: `${player.name} ${counts[player.id] || 0}領地${player.alive ? "" : " / 撃破"}`,
+        })),
+      {
+        color: "#dbe3e8",
+        label: `${TOTAL_CELLS - Object.values(counts).reduce((sum, value) => sum + value, 0)} 中立`,
+      },
+    ];
+
+    dom.mapLegend.innerHTML = legendEntries
+      .map((entry) => {
+        return `
+          <span class="legend-chip">
+            <span class="legend-dot" style="background: ${entry.color}"></span>
+            ${entry.label}
+          </span>
+        `;
+      })
+      .join("");
   }
 
   function renderPlayerPanel() {
@@ -1445,6 +1633,12 @@
     dom.focusLabel.textContent = human.focusCellId == null
       ? "前線フォーカス: 未設定"
       : `前線フォーカス: ${describeCellLong(state.cells[human.focusCellId])}`;
+    dom.formulaTokens.innerHTML = human.tokens.length
+      ? human.tokens.map((tokenId) => `<span class="token-chip">${RUNE_BY_ID[tokenId]?.label || tokenId}</span>`).join("")
+      : '<span class="token-chip empty">まだ追加されていません</span>';
+    dom.recentRuneLabel.textContent = human.lastPurchasedRuneId
+      ? `直近で追加: ${RUNE_BY_ID[human.lastPurchasedRuneId]?.label || human.lastPurchasedRuneId}`
+      : "ショップのボタンで、数式に新しい記号や関数を追加できます。";
 
     updateStanceButtons(human.stance);
   }
@@ -1492,6 +1686,7 @@
     const human = getHumanPlayer();
     dom.shopGrid.innerHTML = RUNE_CATALOG.map((rune) => {
       const disabled = !canBuyRune(human, rune) || state.gameOver || !human.alive;
+      const shortfall = Math.max(0, Math.ceil(rune.cost - human.proof));
       return `
         <article class="shop-card">
           <div class="shop-head">
@@ -1506,7 +1701,7 @@
             守備 +${formatStat(rune.defense)} / 解析 +${formatStat(rune.analysis)}
           </small>
           <button type="button" data-rune-id="${rune.id}" ${disabled ? "disabled" : ""}>
-            ${disabled ? "不足中" : "購入"}
+            ${disabled ? `あと ${shortfall}pt` : "追加する"}
           </button>
         </article>
       `;
@@ -1555,6 +1750,7 @@
     dom.hoverCard.innerHTML = `
       <strong>${describeCellLong(cell)}</strong><br />
       所有者: ${owner ? owner.name : "中立"}<br />
+      ${cell.coreFor && cell.ownerId === cell.coreFor ? "状態: HQ / 本拠<br />" : ""}
       安定度: ${round(cell.stability)} / 100<br />
       守備値: ${defensePreview}<br />
       ${cell.ownerId ? `駐留圧: ${round(cell.garrison)}<br />` : ""}
@@ -1578,6 +1774,77 @@
 
     dom.oracleStatus.textContent = oracleStatus.checked ? "未接続" : "ローカルサーバー未確認";
     dom.oracleDetail.textContent = oracleStatus.reason;
+  }
+
+  function openTutorial(forceReset) {
+    tutorialState.open = true;
+    if (forceReset) {
+      tutorialState.step = 0;
+    }
+    renderTutorial();
+  }
+
+  function closeTutorial(markSeen) {
+    tutorialState.open = false;
+    clearTutorialHighlights();
+    if (markSeen) {
+      tutorialState.seen = true;
+      writeTutorialSeen();
+    }
+    renderTutorial();
+  }
+
+  function renderTutorial() {
+    clearTutorialHighlights();
+
+    if (!tutorialState.open) {
+      dom.tutorialPanel.classList.remove("visible");
+      return;
+    }
+
+    const step = TUTORIAL_STEPS[tutorialState.step];
+    if (!step) {
+      dom.tutorialPanel.classList.remove("visible");
+      return;
+    }
+
+    dom.tutorialPanel.classList.add("visible");
+    dom.tutorialTitle.textContent = step.title;
+    dom.tutorialCopy.textContent = step.copy;
+    dom.tutorialAction.textContent = step.action;
+    dom.tutorialStepLabel.textContent = `${tutorialState.step + 1} / ${TUTORIAL_STEPS.length}`;
+    dom.tutorialProgressBar.style.width = `${((tutorialState.step + 1) / TUTORIAL_STEPS.length) * 100}%`;
+    dom.tutorialPrevBtn.disabled = tutorialState.step === 0;
+    dom.tutorialNextBtn.textContent = tutorialState.step === TUTORIAL_STEPS.length - 1 ? "完了" : "次へ";
+
+    if (step.targetId) {
+      const target = document.getElementById(step.targetId);
+      if (target) {
+        target.classList.add("tutorial-highlight");
+      }
+    }
+  }
+
+  function clearTutorialHighlights() {
+    document.querySelectorAll(".tutorial-highlight").forEach((element) => {
+      element.classList.remove("tutorial-highlight");
+    });
+  }
+
+  function readTutorialSeen() {
+    try {
+      return window.localStorage.getItem("equation-front-tutorial-seen") === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function writeTutorialSeen() {
+    try {
+      window.localStorage.setItem("equation-front-tutorial-seen", "1");
+    } catch {
+      // Ignore storage failures in file:// or private mode.
+    }
   }
 
   function refreshOracleStatus() {
@@ -1736,9 +2003,32 @@
     return { friendly, enemy, neutral };
   }
 
+  function isHumanCellThreatened(cellId) {
+    return NEIGHBORS[cellId].some((neighborId) => {
+      const neighbor = state.cells[neighborId];
+      return neighbor.ownerId && neighbor.ownerId !== "human";
+    });
+  }
+
+  function buildCellAriaLabel(cell, owner) {
+    const ownerLabel = owner ? owner.name : "中立地帯";
+    return `${describeCellLong(cell)} ${ownerLabel} 安定度 ${round(cell.stability)}`;
+  }
+
+  function describeTargetOwner(cell) {
+    if (!cell.ownerId) {
+      return `${describeCellLong(cell)} の中立セル`;
+    }
+    const owner = getPlayer(cell.ownerId);
+    return `${describeCellLong(cell)} の ${owner ? owner.name : "敵領地"}`;
+  }
+
+  function describeAxisCoordinate(x, y) {
+    return `${String.fromCharCode(65 + x)}${y + 1}`;
+  }
+
   function describeCellLong(cell) {
-    const column = String.fromCharCode(65 + cell.x);
-    return `${column}${cell.y + 1}`;
+    return describeAxisCoordinate(cell.x, cell.y);
   }
 
   function describeCellShort(cell) {
