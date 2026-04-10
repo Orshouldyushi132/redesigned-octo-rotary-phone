@@ -366,6 +366,12 @@
   let state = null;
   let bootstrapConfig = {
     autobuyRuneId: null,
+    autofocusCell: null,
+    simulateSeconds: 0,
+    previewRuneId: null,
+  };
+  let uiState = {
+    shopPreviewRuneId: null,
   };
   let tutorialState = {
     open: false,
@@ -438,6 +444,18 @@
     dom.restartBtn = document.getElementById("restartBtn");
     dom.speedSelect = document.getElementById("speedSelect");
     dom.stanceButtons = document.getElementById("stanceButtons");
+    dom.shopPanel = document.getElementById("shopPanel");
+    dom.shopPreviewOverlay = document.getElementById("shopPreviewOverlay");
+    dom.shopPreviewCloseBtn = document.getElementById("shopPreviewCloseBtn");
+    dom.shopPreviewMap = document.getElementById("shopPreviewMap");
+    dom.shopPreviewMeta = document.getElementById("shopPreviewMeta");
+    dom.shopPreviewTitle = document.getElementById("shopPreviewTitle");
+    dom.shopPreviewText = document.getElementById("shopPreviewText");
+    dom.shopPreviewCost = document.getElementById("shopPreviewCost");
+    dom.shopPreviewFormula = document.getElementById("shopPreviewFormula");
+    dom.shopPreviewStats = document.getElementById("shopPreviewStats");
+    dom.shopPreviewAfford = document.getElementById("shopPreviewAfford");
+    dom.shopPreviewBuyBtn = document.getElementById("shopPreviewBuyBtn");
     dom.tutorialBtn = document.getElementById("tutorialBtn");
     dom.tutorialPanel = document.getElementById("tutorialPanel");
     dom.tutorialTitle = document.getElementById("tutorialTitle");
@@ -480,16 +498,38 @@
     });
 
     dom.shopGrid.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-rune-id]");
-      if (!button || !state || state.gameOver) {
+      const card = event.target.closest(".shop-card[data-rune-id]");
+      if (!card || !state || state.gameOver) {
         return;
       }
       const human = getHumanPlayer();
       if (!human || !human.alive) {
         return;
       }
-      buyRune(human, button.dataset.runeId, false);
-      render();
+      openShopPreview(card.dataset.runeId);
+    });
+
+    dom.shopPreviewCloseBtn.addEventListener("click", closeShopPreview);
+    dom.shopPreviewOverlay.addEventListener("click", (event) => {
+      if (event.target === dom.shopPreviewOverlay) {
+        closeShopPreview();
+      }
+    });
+    dom.shopPreviewBuyBtn.addEventListener("click", () => {
+      if (!state || !uiState.shopPreviewRuneId) {
+        return;
+      }
+      const human = getHumanPlayer();
+      if (!human || !human.alive) {
+        return;
+      }
+      const success = buyRune(human, uiState.shopPreviewRuneId, false);
+      if (success) {
+        closeShopPreview();
+        render();
+      } else {
+        renderShopPreview();
+      }
     });
 
     dom.tutorialPrevBtn.addEventListener("click", () => {
@@ -507,6 +547,16 @@
     });
 
     dom.tutorialSkipBtn.addEventListener("click", () => closeTutorial(true));
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (uiState.shopPreviewRuneId) {
+          closeShopPreview();
+        } else if (tutorialState.open) {
+          closeTutorial(true);
+        }
+      }
+    });
   }
 
   function buildAxes() {
@@ -581,7 +631,7 @@
             難度 +${formatStat(rune.complexity)} / 前線圧 +${formatStat(rune.attack)} /
             解析 +${formatStat(rune.analysis)}
           </small>
-          <button type="button" data-rune-id="${rune.id}">追加する</button>
+          <button type="button" data-rune-id="${rune.id}">プレビューを開く</button>
         </article>
       `;
     }).join("");
@@ -609,7 +659,7 @@
     dom.frontTargetLabel.textContent = "未設定";
     dom.focusHintLabel.textContent = "隣接セルをクリックすると攻め先を固定できます。";
     dom.affordableCountLabel.textContent = "0個";
-    dom.shopStatus.textContent = "試合開始後、証明ポイントで式を追加できます。";
+    dom.shopStatus.textContent = "試合開始後、ルーンカードを押すと拡大プレビューから購入できます。";
     dom.formulaTokens.innerHTML = '<span class="token-chip empty">まだ追加されていません</span>';
     dom.recentRuneLabel.textContent = "ショップでルーンを追加すると、ここに履歴が出ます。";
     renderHoverCard();
@@ -621,6 +671,8 @@
     dom.overlayTitle.textContent = title;
     dom.overlayCopy.textContent = copy;
     dom.overlay.classList.add("visible");
+    uiState.shopPreviewRuneId = null;
+    dom.shopPreviewOverlay.classList.remove("visible");
     tutorialState.open = false;
     renderTutorial();
   }
@@ -650,6 +702,15 @@
     }
     if (params.has("autobuy")) {
       bootstrapConfig.autobuyRuneId = params.get("autobuy");
+    }
+    if (params.has("autofocus")) {
+      bootstrapConfig.autofocusCell = params.get("autofocus");
+    }
+    if (params.has("simulate")) {
+      bootstrapConfig.simulateSeconds = Number(params.get("simulate")) || 0;
+    }
+    if (params.has("previewrune")) {
+      bootstrapConfig.previewRuneId = params.get("previewrune");
     }
   }
 
@@ -705,9 +766,18 @@
       pushEvent(`Oracle CPU が有効です。モデル: ${oracleStatus.model || "OpenAI"}`);
     }
 
+    applyBootstrapFocus();
     pushEvent(`${preset.label} マッチ開始。証明ポイントを貯めて式を育成してください。`);
     recalcHumanEstimates();
+    if (bootstrapConfig.simulateSeconds > 0) {
+      simulateSeconds(bootstrapConfig.simulateSeconds);
+      bootstrapConfig.simulateSeconds = 0;
+    }
     hideOverlay();
+    if (bootstrapConfig.previewRuneId && RUNE_BY_ID[bootstrapConfig.previewRuneId]) {
+      uiState.shopPreviewRuneId = bootstrapConfig.previewRuneId;
+      bootstrapConfig.previewRuneId = null;
+    }
     render();
     if (bootstrapConfig.autobuyRuneId && RUNE_BY_ID[bootstrapConfig.autobuyRuneId]) {
       const runeId = bootstrapConfig.autobuyRuneId;
@@ -731,6 +801,43 @@
     }
   }
 
+  function applyBootstrapFocus() {
+    if (!state || !bootstrapConfig.autofocusCell) {
+      return;
+    }
+
+    const human = getHumanPlayer();
+    const cell = findCellByCoordinate(bootstrapConfig.autofocusCell);
+    bootstrapConfig.autofocusCell = null;
+    if (!human || !cell) {
+      return;
+    }
+    human.focusCellId = cell.id;
+    if (cell.ownerId !== human.id) {
+      issueManualOrder(human, cell);
+    }
+  }
+
+  function simulateSeconds(seconds) {
+    if (!state || seconds <= 0) {
+      return;
+    }
+
+    const step = 1 / 30;
+    const iterations = Math.max(1, Math.floor(seconds / step));
+    for (let index = 0; index < iterations && !state.gameOver; index += 1) {
+      stepEconomy(step);
+      stepAi(step);
+      stepBattle(step);
+      state.elapsedMs += step * 1000;
+      if (state.elapsedMs - state.lastEstimateAt >= ESTIMATE_INTERVAL_MS) {
+        recalcHumanEstimates();
+        state.lastEstimateAt = state.elapsedMs;
+      }
+      checkVictory();
+    }
+  }
+
   function buildPlayers(roster) {
     const humans = [
       {
@@ -744,8 +851,10 @@
         tokens: [],
         capturedFormulas: [],
         lastPurchasedRuneId: null,
+        formulaFlashUntil: 0,
         stance: "expand",
         focusCellId: null,
+        commandCooldown: 0,
         alive: true,
         capitalCellId: null,
         stats: null,
@@ -774,8 +883,10 @@
         tokens: [],
         capturedFormulas: [],
         lastPurchasedRuneId: null,
+        formulaFlashUntil: 0,
         stance: "expand",
         focusCellId: null,
+        commandCooldown: 0,
         alive: true,
         capitalCellId: null,
         stats: null,
@@ -801,7 +912,7 @@
           y,
           ownerId: null,
           coreFor: null,
-          stability: 70,
+          stability: 48,
           garrison: 0,
           lastAttackerId: null,
           lastIncomingPressure: 0,
@@ -900,6 +1011,7 @@
         gain -= stance.upkeep * dt;
       }
       player.proof = clamp(player.proof + gain, 0, MAX_PROOF);
+      player.commandCooldown = Math.max(0, (player.commandCooldown || 0) - dt);
     }
   }
 
@@ -1191,7 +1303,7 @@
           100,
         );
       } else {
-        cell.stability = clamp(cell.stability + dt * 0.35, 40, 72);
+        cell.stability = clamp(cell.stability + dt * 0.35, 0, 72);
       }
     }
 
@@ -1206,22 +1318,12 @@
       }
       const stance = STANCES[owner.stance];
       const territories = counts[owner.id] || 0;
-      const sourceForce = owner.stats.attack * 0.44 + cell.garrison * 0.88 + territories * 0.04;
       for (const neighborId of NEIGHBORS[cell.id]) {
         const target = state.cells[neighborId];
         if (target.ownerId === owner.id) {
           continue;
         }
-        let pressure = sourceForce * stance.attack;
-        if (!target.ownerId) {
-          pressure *= stance.neutralBonus;
-        }
-        if (owner.focusCellId === target.id) {
-          pressure *= 1.36;
-        }
-        if (target.coreFor && target.ownerId === target.coreFor) {
-          pressure *= 1.12;
-        }
+        const pressure = computePressureContribution(owner, cell, target, territories, stance);
         const existing = incoming[target.id].get(owner.id) || 0;
         incoming[target.id].set(owner.id, existing + pressure);
       }
@@ -1251,12 +1353,16 @@
 
       if (!cell.ownerId) {
         const contestModifier = secondPressure > 0 ? 0.88 : 1;
-        const neutralDefense = 15 + cell.stability * 0.2;
-        const delta = (strongestPressure * contestModifier - neutralDefense) * dt * 0.38;
+        const neutralDefense = 6 + cell.stability * 0.09;
+        let delta = (strongestPressure * contestModifier - neutralDefense) * dt * 2.6;
+        const attacker = getPlayer(strongestAttackerId);
+        if (attacker && attacker.focusCellId === cell.id) {
+          delta += dt * (10 + attacker.stats.attack * 0.55);
+        }
         if (delta > 0) {
           cell.stability -= delta;
         } else {
-          cell.stability = clamp(cell.stability + dt * 0.5, 40, 72);
+          cell.stability = clamp(cell.stability + dt * 0.2, 0, 58);
         }
         if (cell.stability <= 0 && strongestAttackerId) {
           captureCell(cell, strongestAttackerId);
@@ -1309,8 +1415,12 @@
     cell.garrison = 8;
     cell.capturePulse = 1;
     attacker.proof = clamp(attacker.proof + 5.5, 0, MAX_PROOF);
+    if (attacker.focusCellId === cell.id) {
+      attacker.focusCellId = findFrontierTargetFromCell(cell.id, attacker.id);
+    }
 
     if (!previousOwnerId) {
+      pushEvent(`${attacker.name} が ${describeCellLong(cell)} を占領`);
       return;
     }
 
@@ -1389,10 +1499,15 @@
     player.proof -= rune.cost;
     player.tokens.push(rune.id);
     player.lastPurchasedRuneId = rune.id;
+    player.formulaFlashUntil = state ? state.elapsedMs + 1200 : 0;
     player.rhs = rune.apply(player.rhs);
     refreshPlayerStats(player);
     if (!silent || player.isHuman || rune.cost >= 78) {
-      pushEvent(`${player.name} が ${rune.label} を式に追加`);
+      pushEvent(
+        player.isHuman
+          ? `${player.name} が ${rune.label} を式に追加: ${formatFormula(player)}`
+          : `${player.name} が ${rune.label} を式に追加`,
+      );
     }
     return true;
   }
@@ -1495,14 +1610,18 @@
     const cell = state.cells[cellId];
     const adjacentOwned = NEIGHBORS[cellId].some((neighborId) => state.cells[neighborId].ownerId === human.id);
     if (!adjacentOwned && cell.ownerId !== human.id) {
+      pushEvent(`${describeCellShort(cell)} にはまだ前線が届いていません`);
+      render();
       return;
     }
 
     if (cell.ownerId === human.id) {
-      const borderTarget = NEIGHBORS[cellId].find((neighborId) => state.cells[neighborId].ownerId !== human.id);
-      human.focusCellId = borderTarget ?? null;
+      human.focusCellId = findFrontierTargetFromCell(cellId, human.id);
     } else {
       human.focusCellId = human.focusCellId === cellId ? null : cellId;
+      if (human.focusCellId != null) {
+        issueManualOrder(human, state.cells[human.focusCellId]);
+      }
     }
 
     if (human.focusCellId == null) {
@@ -1511,6 +1630,46 @@
       pushEvent(`前線フォーカスを ${describeCellShort(state.cells[human.focusCellId])} に設定`);
     }
     render();
+  }
+
+  function issueManualOrder(player, cell) {
+    if (!player || !cell) {
+      return;
+    }
+    if ((player.commandCooldown || 0) > 0) {
+      return;
+    }
+
+    const supportCount = NEIGHBORS[cell.id].filter((neighborId) => state.cells[neighborId].ownerId === player.id).length;
+    if (supportCount === 0) {
+      return;
+    }
+
+    const targetingNeutral = !cell.ownerId;
+    let impact = targetingNeutral
+      ? 14 + player.stats.attack * 0.4 + supportCount * 7.2
+      : 8 + player.stats.attack * 0.28 + supportCount * 4.5;
+    if (targetingNeutral) {
+      impact += 12;
+      if (player.focusCellId === cell.id) {
+        impact += 8;
+      }
+    } else {
+      impact += 4;
+      cell.garrison = clamp(cell.garrison - impact * 0.2, 0, 80);
+    }
+
+    cell.stability = Math.max(0, cell.stability - impact);
+    cell.lastIncomingPressure = Math.max(cell.lastIncomingPressure || 0, impact * 2.4);
+    cell.capturePulse = Math.max(cell.capturePulse, 0.8);
+    player.commandCooldown = 0.85;
+    pushEvent(targetingNeutral ? `${describeCellShort(cell)} の中立セルへ制圧指令` : `${describeCellShort(cell)} に制圧指令`);
+
+    if (!cell.ownerId && cell.stability <= 6) {
+      captureCell(cell, player.id);
+    } else if (cell.ownerId && cell.ownerId !== player.id && cell.stability <= 0) {
+      captureCell(cell, player.id);
+    }
   }
 
   function render() {
@@ -1525,6 +1684,7 @@
     renderPlayerPanel();
     renderEnemyPanel();
     renderShopPanel();
+    renderShopPreview();
     renderArchive();
     renderEventLog();
     renderHoverCard();
@@ -1553,7 +1713,7 @@
       const owner = cell.ownerId ? getPlayer(cell.ownerId) : null;
       ref.ownerLabel.textContent = owner ? owner.short : "N";
       ref.valueLabel.textContent = cell.ownerId ? String(round(cell.garrison)) : String(round(cell.stability));
-      ref.badgeLabel.textContent = cell.coreFor && cell.ownerId === cell.coreFor ? "HQ" : "";
+      ref.badgeLabel.textContent = humanBadgeText(cell);
       ref.button.setAttribute("aria-label", buildCellAriaLabel(cell, owner));
       ref.stabilityFill.style.width = `${clamp(cell.stability, 0, 100)}%`;
       ref.button.style.transform = cell.capturePulse > 0 ? `scale(${1 + cell.capturePulse * 0.04})` : "";
@@ -1568,6 +1728,7 @@
     const capitalCell = human.capitalCellId != null ? state.cells[human.capitalCellId] : null;
     const capitalHeld = Boolean(capitalCell && capitalCell.ownerId === human.id);
     const focusCell = human.focusCellId != null ? state.cells[human.focusCellId] : null;
+    const captureEta = focusCell ? estimateCaptureSeconds(human, focusCell) : null;
 
     dom.playerBaseLabel.textContent = capitalCell ? describeCellLong(capitalCell) : "未配置";
     dom.playerBaseDetail.textContent = capitalHeld
@@ -1575,7 +1736,7 @@
       : "本拠が奪われています。取り返しましょう。";
     dom.frontTargetLabel.textContent = focusCell ? describeCellLong(focusCell) : "未設定";
     dom.focusHintLabel.textContent = focusCell
-      ? `${describeTargetOwner(focusCell)}に圧力を集中中`
+      ? `${describeTargetOwner(focusCell)}に圧力を集中中${captureEta ? ` / 予想 ${captureEta}` : ""}`
       : "隣接する敵か中立セルをクリックして設定します。";
     dom.affordableCountLabel.textContent = `${affordable.length}個`;
     dom.shopStatus.textContent = affordable.length
@@ -1618,8 +1779,10 @@
     const territoryPercent = Math.round((territories / TOTAL_CELLS) * 100);
     const maxComplexity = Math.max(...state.players.map((player) => player.stats.complexity), 120);
     const maxAttack = Math.max(...state.players.map((player) => player.stats.attack), 26);
+    const isFormulaUpdated = (human.formulaFlashUntil || 0) > state.elapsedMs;
 
     dom.playerFormula.textContent = formatFormula(human);
+    dom.playerFormula.classList.toggle("is-updated", isFormulaUpdated);
     dom.proofLabel.textContent = `${round(human.proof)}`;
     dom.difficultyLabel.textContent = `${round(human.stats.complexity)}`;
     dom.analysisLabel.textContent = `${round(human.stats.analysis)}%`;
@@ -1636,6 +1799,7 @@
     dom.formulaTokens.innerHTML = human.tokens.length
       ? human.tokens.map((tokenId) => `<span class="token-chip">${RUNE_BY_ID[tokenId]?.label || tokenId}</span>`).join("")
       : '<span class="token-chip empty">まだ追加されていません</span>';
+    dom.formulaTokens.classList.toggle("is-updated", isFormulaUpdated);
     dom.recentRuneLabel.textContent = human.lastPurchasedRuneId
       ? `直近で追加: ${RUNE_BY_ID[human.lastPurchasedRuneId]?.label || human.lastPurchasedRuneId}`
       : "ショップのボタンで、数式に新しい記号や関数を追加できます。";
@@ -1688,11 +1852,11 @@
       const disabled = !canBuyRune(human, rune) || state.gameOver || !human.alive;
       const shortfall = Math.max(0, Math.ceil(rune.cost - human.proof));
       return `
-        <article class="shop-card">
+        <article class="shop-card ${uiState.shopPreviewRuneId === rune.id ? "is-selected" : ""}" data-rune-id="${rune.id}">
           <div class="shop-head">
             <div>
               <strong>${rune.label}</strong>
-              <p>${rune.text}</p>
+              <p>${summarizeRune(rune)}</p>
             </div>
             <span class="pill subtle">${rune.cost}</span>
           </div>
@@ -1700,12 +1864,97 @@
             難度 +${formatStat(rune.complexity)} / 前線圧 +${formatStat(rune.attack)} /
             守備 +${formatStat(rune.defense)} / 解析 +${formatStat(rune.analysis)}
           </small>
-          <button type="button" data-rune-id="${rune.id}" ${disabled ? "disabled" : ""}>
-            ${disabled ? `あと ${shortfall}pt` : "追加する"}
+          <button type="button" data-rune-id="${rune.id}" ${state.gameOver || !human.alive ? "disabled" : ""}>
+            ${disabled ? `プレビュー (${shortfall}pt不足)` : "プレビューして追加"}
           </button>
         </article>
       `;
     }).join("");
+  }
+
+  function openShopPreview(runeId) {
+    if (!state || !RUNE_BY_ID[runeId]) {
+      return;
+    }
+    uiState.shopPreviewRuneId = runeId;
+    tutorialState.open = false;
+    render();
+  }
+
+  function closeShopPreview() {
+    uiState.shopPreviewRuneId = null;
+    renderShopPreview();
+    renderShopPanel();
+  }
+
+  function renderShopPreview() {
+    if (!state || !uiState.shopPreviewRuneId) {
+      dom.shopPreviewOverlay.classList.remove("visible");
+      return;
+    }
+
+    const human = getHumanPlayer();
+    const rune = RUNE_BY_ID[uiState.shopPreviewRuneId];
+    if (!human || !rune) {
+      dom.shopPreviewOverlay.classList.remove("visible");
+      return;
+    }
+
+    const previewRhs = rune.apply(human.rhs);
+    const previewStats = calculateFormulaProfile({
+      rhs: previewRhs,
+      tokens: human.tokens.concat(rune.id),
+      capturedCount: human.capturedFormulas.length,
+    });
+    const deltas = {
+      complexity: round(previewStats.complexity - human.stats.complexity),
+      attack: round(previewStats.attack - human.stats.attack),
+      defense: round(previewStats.defense - human.stats.defense),
+      analysis: round(previewStats.analysis - human.stats.analysis),
+    };
+    const affordable = canBuyRune(human, rune);
+    const activeTarget = human.focusCellId != null ? state.cells[human.focusCellId] : null;
+    const previewMapMarkup = dom.mapGrid.outerHTML.replace("id=\"mapGrid\"", "class=\"map-grid map-grid-preview\"");
+
+    dom.shopPreviewOverlay.classList.add("visible");
+    dom.shopPreviewTitle.textContent = `${rune.label} を追加`;
+    dom.shopPreviewText.textContent = rune.text;
+    dom.shopPreviewCost.textContent = `${rune.cost}pt`;
+    dom.shopPreviewFormula.textContent = `y = ${previewRhs}`;
+    dom.shopPreviewStats.innerHTML = `
+      <div class="shop-preview-stat">
+        <strong>式難度</strong>
+        ${human.stats.complexity} → ${previewStats.complexity} (${formatDelta(deltas.complexity)})
+      </div>
+      <div class="shop-preview-stat">
+        <strong>前線圧 / 守備</strong>
+        ${human.stats.attack} / ${human.stats.defense} → ${previewStats.attack} / ${previewStats.defense}
+      </div>
+      <div class="shop-preview-stat">
+        <strong>解析精度</strong>
+        ${human.stats.analysis}% → ${previewStats.analysis}% (${formatDelta(deltas.analysis)}%)
+      </div>
+    `;
+    dom.shopPreviewAfford.textContent = affordable
+      ? `購入できます。追加後は ${summarizeRuneImpact(rune, deltas)}`
+      : `証明ポイントが ${Math.ceil(rune.cost - human.proof)}pt 足りません。`;
+    dom.shopPreviewBuyBtn.disabled = !affordable || state.gameOver || !human.alive;
+    dom.shopPreviewBuyBtn.textContent = affordable ? "この式を追加する" : "ポイント不足";
+    dom.shopPreviewMap.innerHTML = previewMapMarkup;
+    dom.shopPreviewMeta.innerHTML = `
+      <div class="shop-preview-meta-card">
+        <strong>現在の本拠</strong><br />
+        ${human.capitalCellId != null ? describeCellLong(state.cells[human.capitalCellId]) : "未配置"}
+      </div>
+      <div class="shop-preview-meta-card">
+        <strong>現在の攻め先</strong><br />
+        ${activeTarget ? describeTargetOwner(activeTarget) : "未設定"}
+      </div>
+      <div class="shop-preview-meta-card">
+        <strong>この追加で期待できること</strong><br />
+        ${summarizeRuneImpact(rune, deltas)}
+      </div>
+    `;
   }
 
   function renderArchive() {
@@ -1745,7 +1994,9 @@
     const neighborSummary = summarizeNeighbors(cell.id);
     const defensePreview = cell.ownerId
       ? round(computeDefensePreview(cell))
-      : round(15 + cell.stability * 0.2);
+      : round(computeDefensePreview(cell));
+    const human = getHumanPlayer();
+    const eta = human ? estimateCaptureSeconds(human, cell) : null;
 
     dom.hoverCard.innerHTML = `
       <strong>${describeCellLong(cell)}</strong><br />
@@ -1755,6 +2006,7 @@
       守備値: ${defensePreview}<br />
       ${cell.ownerId ? `駐留圧: ${round(cell.garrison)}<br />` : ""}
       流入圧: ${round(cell.lastIncomingPressure)}<br />
+      ${eta ? `あなたの制圧予想: ${eta}<br />` : ""}
       隣接: 味方 ${neighborSummary.friendly} / 敵 ${neighborSummary.enemy} / 中立 ${neighborSummary.neutral}
     `;
   }
@@ -1920,24 +2172,18 @@
 
   function computeAttackSupport(player, targetCellId) {
     const counts = getTerritoryCounts();
-    const stance = STANCES[player.stance];
     return NEIGHBORS[targetCellId].reduce((sum, neighborId) => {
       const source = state.cells[neighborId];
       if (source.ownerId !== player.id) {
         return sum;
       }
-      let pressure = player.stats.attack * 0.44 + source.garrison * 0.88 + (counts[player.id] || 0) * 0.04;
-      pressure *= stance.attack;
-      if (player.focusCellId === targetCellId) {
-        pressure *= 1.36;
-      }
-      return sum + pressure;
+      return sum + computePressureContribution(player, source, state.cells[targetCellId], counts[player.id] || 0);
     }, 0);
   }
 
   function computeDefensePreview(cell) {
     if (!cell.ownerId) {
-      return 15 + cell.stability * 0.2;
+      return 6 + cell.stability * 0.09;
     }
     const owner = getPlayer(cell.ownerId);
     if (!owner) {
@@ -2003,6 +2249,86 @@
     return { friendly, enemy, neutral };
   }
 
+  function humanBadgeText(cell) {
+    const human = getHumanPlayer();
+    if (human && human.focusCellId === cell.id) {
+      return cell.ownerId ? "攻撃" : "占領";
+    }
+    if (cell.coreFor && cell.ownerId === cell.coreFor) {
+      return "HQ";
+    }
+    return "";
+  }
+
+  function estimateCaptureSeconds(player, cell) {
+    if (!state || !player || !player.alive) {
+      return null;
+    }
+
+    const adjacentOwned = cell.ownerId === player.id || NEIGHBORS[cell.id].some((neighborId) => state.cells[neighborId].ownerId === player.id);
+    if (!adjacentOwned) {
+      return null;
+    }
+
+    const attackSupport = computeAttackSupport(player, cell.id);
+    const defense = computeDefensePreview(cell);
+    let deltaPerSecond = cell.ownerId
+      ? Math.max(0, (attackSupport - defense) * 0.46)
+      : Math.max(0, (attackSupport - defense) * 2.6);
+    if (!cell.ownerId && player.focusCellId === cell.id) {
+      deltaPerSecond += 10 + player.stats.attack * 0.55;
+    }
+    if (!cell.ownerId) {
+      deltaPerSecond = Math.max(deltaPerSecond, 0.6);
+    }
+
+    if (deltaPerSecond <= 0.05) {
+      return null;
+    }
+
+    const manualPush = !cell.ownerId && player.focusCellId === cell.id ? 12 + player.stats.attack * 0.16 : 0;
+    const seconds = Math.max(0, cell.stability - manualPush) / deltaPerSecond;
+    if (!Number.isFinite(seconds) || seconds > 99) {
+      return null;
+    }
+
+    return `${round(Math.max(0.6, seconds))}秒`;
+  }
+
+  function summarizeRune(rune) {
+    if (rune.analysis >= 10) {
+      return "解析寄りの高級ルーン";
+    }
+    if (rune.attack >= 6) {
+      return "攻勢を強めるルーン";
+    }
+    if (rune.defense >= 5) {
+      return "守りを厚くするルーン";
+    }
+    return "式を一段ずつ強くする基本ルーン";
+  }
+
+  function summarizeRuneImpact(rune, deltas) {
+    const highlights = [];
+    if (deltas.attack >= 4) {
+      highlights.push("前線の押し込みが強くなります");
+    }
+    if (deltas.defense >= 4) {
+      highlights.push("守備が安定します");
+    }
+    if (deltas.analysis >= 6) {
+      highlights.push("敵の推定精度が上がります");
+    }
+    if (!highlights.length) {
+      highlights.push("数式全体の難度が上がります");
+    }
+    return highlights.slice(0, 2).join(" / ");
+  }
+
+  function formatDelta(value) {
+    return `${value >= 0 ? "+" : ""}${value}`;
+  }
+
   function isHumanCellThreatened(cellId) {
     return NEIGHBORS[cellId].some((neighborId) => {
       const neighbor = state.cells[neighborId];
@@ -2027,12 +2353,58 @@
     return `${String.fromCharCode(65 + x)}${y + 1}`;
   }
 
+  function findCellByCoordinate(rawValue) {
+    if (!state || !rawValue) {
+      return null;
+    }
+
+    const value = String(rawValue).trim().toUpperCase();
+    const coordinateMatch = /^([A-N])([1-8])$/.exec(value);
+    if (coordinateMatch) {
+      const x = coordinateMatch[1].charCodeAt(0) - 65;
+      const y = Number(coordinateMatch[2]) - 1;
+      return state.cells[toCellId(x, y)] || null;
+    }
+
+    const numericId = Number(value);
+    if (Number.isInteger(numericId) && numericId >= 0 && numericId < state.cells.length) {
+      return state.cells[numericId];
+    }
+
+    return null;
+  }
+
   function describeCellLong(cell) {
     return describeAxisCoordinate(cell.x, cell.y);
   }
 
   function describeCellShort(cell) {
     return describeCellLong(cell);
+  }
+
+  function findFrontierTargetFromCell(cellId, playerId) {
+    const candidates = NEIGHBORS[cellId]
+      .map((neighborId) => state.cells[neighborId])
+      .filter((candidate) => candidate.ownerId !== playerId);
+    const neutralCandidate = candidates.find((candidate) => !candidate.ownerId);
+    return neutralCandidate ? neutralCandidate.id : (candidates[0]?.id ?? null);
+  }
+
+  function computePressureContribution(player, sourceCell, targetCell, territoriesOverride, stanceOverride) {
+    const territories = territoriesOverride ?? (getTerritoryCounts()[player.id] || 0);
+    const stance = stanceOverride || STANCES[player.stance];
+    let pressure = player.stats.attack * 0.44 + sourceCell.garrison * 0.88 + territories * 0.04;
+    pressure *= stance.attack;
+    if (!targetCell.ownerId) {
+      pressure *= stance.neutralBonus;
+    }
+    if (player.focusCellId === targetCell.id) {
+      pressure *= targetCell.ownerId ? 1.42 : 1.85;
+    }
+    if (targetCell.coreFor && targetCell.ownerId === targetCell.coreFor) {
+      pressure *= 1.12;
+    }
+    return pressure;
   }
 
   function formatFormula(player) {

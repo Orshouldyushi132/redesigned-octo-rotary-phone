@@ -179,7 +179,7 @@
             <div id="enemyList" class="enemy-list"></div>
           </section>
 
-          <section class="panel">
+          <section class="panel shop-panel" id="shopPanel">
             <div class="panel-heading compact">
               <div>
                 <p class="panel-kicker">Runes</p>
@@ -188,7 +188,7 @@
               <div class="pill subtle">通貨: 証明ポイント</div>
             </div>
             <p class="section-note">
-              ボタンを押すと、数式に記号や関数が追加されます。安いものから 1 つずつ足すのがおすすめです。
+              ルーンカードをクリックすると、マップ付きの大きいプレビューが開きます。安いものから 1 つずつ足すのがおすすめです。
             </p>
             <div id="shopGrid" class="shop-grid"></div>
           </section>
@@ -207,6 +207,46 @@
         </aside>
       </main>
     </div>
+
+    <section id="shopPreviewOverlay" class="shop-preview-overlay" aria-modal="true" role="dialog">
+      <div class="shop-preview-card">
+        <div class="shop-preview-map-card">
+          <div class="shop-preview-topline">
+            <div>
+              <p class="overlay-kicker">Map Preview</p>
+              <h3>現在の戦場と追加後の見込み</h3>
+            </div>
+            <button id="shopPreviewCloseBtn" class="ghost-button" type="button">閉じる</button>
+          </div>
+          <div id="shopPreviewMap" class="shop-preview-map"></div>
+          <div id="shopPreviewMeta" class="shop-preview-meta"></div>
+        </div>
+
+        <div class="shop-preview-detail">
+          <p class="overlay-kicker">Rune Detail</p>
+          <div class="shop-preview-head">
+            <div>
+              <h3 id="shopPreviewTitle">ルーン詳細</h3>
+              <p id="shopPreviewText" class="shop-preview-copy"></p>
+            </div>
+            <span id="shopPreviewCost" class="pill">0pt</span>
+          </div>
+
+          <div class="shop-preview-formula-block">
+            <p class="small-label">追加後の式</p>
+            <div id="shopPreviewFormula" class="shop-preview-formula">y = x</div>
+          </div>
+
+          <div id="shopPreviewStats" class="shop-preview-stats"></div>
+
+          <p id="shopPreviewAfford" class="shop-preview-afford"></p>
+
+          <div class="shop-preview-actions">
+            <button id="shopPreviewBuyBtn" class="primary-button" type="button">この式を追加する</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <section id="tutorialPanel" class="tutorial-panel" aria-live="polite">
       <div class="tutorial-header">
