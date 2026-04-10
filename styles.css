@@ -143,11 +143,9 @@ select:hover,
   font-weight: 700;
 }
 
-.arena-layout {
+.stack-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) minmax(330px, 440px);
   gap: 22px;
-  align-items: start;
 }
 
 .panel {
@@ -160,6 +158,45 @@ select:hover,
 
 .board-panel {
   padding: 22px;
+}
+
+.formula-stage,
+.shop-stage,
+.support-grid > .panel {
+  padding: 22px;
+}
+
+.formula-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.formula-stage-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.9fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.formula-stage-main,
+.formula-stage-side {
+  display: grid;
+  gap: 16px;
+}
+
+.formula-support-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.support-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
 }
 
 .panel-heading {
@@ -177,13 +214,6 @@ select:hover,
   display: flex;
   gap: 14px;
   text-align: right;
-}
-
-.board-insights {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
 }
 
 .insight-card {
@@ -658,11 +688,20 @@ select:hover,
 }
 
 .enemy-list,
-.archive-list,
-.shop-grid {
+.archive-list {
   margin-top: 14px;
   display: grid;
   gap: 12px;
+}
+
+.shop-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(210px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
 }
 
 .enemy-card,
@@ -733,6 +772,7 @@ select:hover,
   display: grid;
   gap: 12px;
   cursor: pointer;
+  min-height: 100%;
 }
 
 .shop-card small {
@@ -773,7 +813,7 @@ select:hover,
   display: flex;
 }
 
-.shop-preview-overlay {
+.composer-overlay {
   position: fixed;
   inset: 0;
   display: none;
@@ -785,16 +825,15 @@ select:hover,
   z-index: 19;
 }
 
-.shop-preview-overlay.visible {
+.composer-overlay.visible {
   display: flex;
 }
 
-.shop-preview-card {
-  width: min(1180px, 100%);
+.composer-card {
+  width: min(1220px, 100%);
   max-height: calc(100vh - 40px);
   overflow: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(340px, 420px);
   gap: 18px;
   padding: 20px;
   border-radius: 30px;
@@ -803,104 +842,183 @@ select:hover,
   box-shadow: 0 30px 70px rgba(36, 56, 72, 0.18);
 }
 
-.shop-preview-map-card,
-.shop-preview-detail {
-  padding: 18px;
-  border-radius: 24px;
-  border: 1px solid rgba(76, 92, 104, 0.08);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 244, 238, 0.92));
-}
-
-.shop-preview-topline,
-.shop-preview-head {
+.composer-header {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;
 }
 
-.shop-preview-map {
-  margin-top: 14px;
-  padding: 14px;
-  border-radius: 22px;
-  background: rgba(248, 244, 238, 0.95);
+.composer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.composer-current {
+  padding: 18px;
+  border-radius: 24px;
   border: 1px solid rgba(76, 92, 104, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 244, 238, 0.94));
 }
 
-.shop-preview-map .map-grid {
-  pointer-events: none;
-}
-
-.shop-preview-map .cell {
-  cursor: default;
-}
-
-.shop-preview-meta {
+.composer-formula {
   margin-top: 12px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(76, 92, 104, 0.08);
+  font-family: "Georgia", "Yu Mincho", serif;
+  font-size: 1.2rem;
+  line-height: 1.85;
+  word-break: break-word;
+}
+
+.composer-token-strip {
+  margin-top: 14px;
+}
+
+.composer-drop-zone {
+  width: 100%;
+  margin-top: 14px;
+  padding: 18px 20px;
+  border-radius: 22px;
+  border: 2px dashed rgba(38, 166, 154, 0.28);
+  background: linear-gradient(180deg, rgba(223, 246, 242, 0.88), rgba(246, 252, 250, 0.98));
+  color: #27655f;
+  text-align: left;
+  line-height: 1.65;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.composer-drop-zone:hover {
+  transform: none;
+}
+
+.composer-drop-zone.is-drag-over {
+  border-color: rgba(38, 166, 154, 0.72);
+  background: linear-gradient(180deg, rgba(207, 244, 237, 0.96), rgba(239, 251, 248, 1));
+}
+
+.composer-drop-zone.is-locked {
+  border-color: rgba(230, 106, 106, 0.28);
+  background: linear-gradient(180deg, rgba(255, 246, 246, 0.98), rgba(255, 250, 250, 0.98));
+  color: #8f4d4d;
+}
+
+.composer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 360px);
+  gap: 18px;
+}
+
+.composer-shelf-panel,
+.composer-side-panel {
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(76, 92, 104, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 244, 238, 0.92));
+}
+
+.composer-rune-shelf {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.composer-rune-card {
   display: grid;
   gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(76, 92, 104, 0.08);
+  box-shadow: var(--shadow-soft);
+  cursor: grab;
+  transition: transform 130ms ease, box-shadow 130ms ease, border-color 130ms ease;
 }
 
-.shop-preview-meta-card {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(76, 92, 104, 0.08);
+.composer-rune-card:hover {
+  transform: translateY(-1px);
+}
+
+.composer-rune-card.is-selected {
+  border-color: rgba(38, 166, 154, 0.42);
+  box-shadow: 0 18px 28px rgba(38, 166, 154, 0.12);
+  background: linear-gradient(180deg, #f5fffd 0%, #ecfbf8 100%);
+}
+
+.composer-rune-card.is-disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.composer-rune-card.is-dragging {
+  opacity: 0.75;
+  transform: scale(0.98);
+}
+
+.composer-rune-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.composer-rune-card p,
+.composer-copy,
+.composer-status {
+  margin: 0;
   color: #50616b;
   line-height: 1.55;
 }
 
-.shop-preview-copy {
-  margin: 6px 0 0;
-  color: #50616b;
-  line-height: 1.6;
+.composer-rune-card small {
+  color: var(--muted);
+  line-height: 1.45;
 }
 
-.shop-preview-formula-block {
-  margin-top: 16px;
-  padding: 14px;
+.composer-side-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.composer-focus-card,
+.composer-preview-card,
+.composer-stat-item {
+  padding: 14px 15px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(76, 92, 104, 0.08);
 }
 
-.shop-preview-formula {
+.composer-focus-card strong,
+.composer-stat-item strong {
+  display: block;
+}
+
+.composer-preview-formula {
   margin-top: 10px;
   font-family: "Georgia", "Yu Mincho", serif;
-  font-size: 1.08rem;
+  font-size: 1rem;
   line-height: 1.7;
   word-break: break-word;
 }
 
-.shop-preview-stats {
-  margin-top: 16px;
+.composer-stat-list {
   display: grid;
   gap: 10px;
 }
 
-.shop-preview-stat {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(76, 92, 104, 0.08);
-  color: #43545f;
-}
-
-.shop-preview-stat strong {
-  display: block;
-  margin-bottom: 4px;
-}
-
-.shop-preview-afford {
-  margin: 14px 0 0;
-  color: #4f616b;
-  line-height: 1.55;
-}
-
-.shop-preview-actions {
-  margin-top: 18px;
-  display: flex;
-  justify-content: flex-end;
+.composer-status {
+  padding: 14px 15px;
+  border-radius: 18px;
+  background: rgba(255, 248, 233, 0.9);
+  border: 1px solid rgba(244, 184, 96, 0.18);
 }
 
 .overlay-card {
@@ -1027,15 +1145,13 @@ select:hover,
 }
 
 @media (max-width: 1220px) {
-  .arena-layout {
+  .formula-stage-grid,
+  .support-grid,
+  .composer-grid {
     grid-template-columns: 1fr;
   }
 
   .board-footer {
-    grid-template-columns: 1fr;
-  }
-
-  .shop-preview-card {
     grid-template-columns: 1fr;
   }
 }
@@ -1054,10 +1170,15 @@ select:hover,
     flex-wrap: wrap;
   }
 
-  .board-insights,
+  .formula-support-grid,
   .config-grid,
   .stance-buttons {
     grid-template-columns: 1fr;
+  }
+
+  .formula-stage-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .grid-shell {
@@ -1072,6 +1193,10 @@ select:hover,
 
   .axis-top {
     grid-template-columns: repeat(14, minmax(20px, 1fr));
+  }
+
+  .shop-grid {
+    grid-auto-columns: minmax(200px, 78vw);
   }
 
   .tutorial-panel {

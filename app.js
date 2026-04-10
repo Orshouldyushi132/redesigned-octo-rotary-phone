@@ -371,7 +371,10 @@
     previewRuneId: null,
   };
   let uiState = {
-    shopPreviewRuneId: null,
+    composerOpen: false,
+    composerFocusRuneId: null,
+    draggedRuneId: null,
+    composerMessage: "",
   };
   let tutorialState = {
     open: false,
@@ -444,18 +447,20 @@
     dom.restartBtn = document.getElementById("restartBtn");
     dom.speedSelect = document.getElementById("speedSelect");
     dom.stanceButtons = document.getElementById("stanceButtons");
+    dom.openFormulaComposerBtn = document.getElementById("openFormulaComposerBtn");
     dom.shopPanel = document.getElementById("shopPanel");
-    dom.shopPreviewOverlay = document.getElementById("shopPreviewOverlay");
-    dom.shopPreviewCloseBtn = document.getElementById("shopPreviewCloseBtn");
-    dom.shopPreviewMap = document.getElementById("shopPreviewMap");
-    dom.shopPreviewMeta = document.getElementById("shopPreviewMeta");
-    dom.shopPreviewTitle = document.getElementById("shopPreviewTitle");
-    dom.shopPreviewText = document.getElementById("shopPreviewText");
-    dom.shopPreviewCost = document.getElementById("shopPreviewCost");
-    dom.shopPreviewFormula = document.getElementById("shopPreviewFormula");
-    dom.shopPreviewStats = document.getElementById("shopPreviewStats");
-    dom.shopPreviewAfford = document.getElementById("shopPreviewAfford");
-    dom.shopPreviewBuyBtn = document.getElementById("shopPreviewBuyBtn");
+    dom.formulaComposerOverlay = document.getElementById("formulaComposerOverlay");
+    dom.formulaComposerCloseBtn = document.getElementById("formulaComposerCloseBtn");
+    dom.composerProofPill = document.getElementById("composerProofPill");
+    dom.composerFormula = document.getElementById("composerFormula");
+    dom.composerTokenStrip = document.getElementById("composerTokenStrip");
+    dom.composerDropZone = document.getElementById("composerDropZone");
+    dom.composerRuneShelf = document.getElementById("composerRuneShelf");
+    dom.composerSelectedTitle = document.getElementById("composerSelectedTitle");
+    dom.composerSelectedCopy = document.getElementById("composerSelectedCopy");
+    dom.composerPreviewFormula = document.getElementById("composerPreviewFormula");
+    dom.composerStats = document.getElementById("composerStats");
+    dom.composerStatus = document.getElementById("composerStatus");
     dom.tutorialBtn = document.getElementById("tutorialBtn");
     dom.tutorialPanel = document.getElementById("tutorialPanel");
     dom.tutorialTitle = document.getElementById("tutorialTitle");
@@ -471,6 +476,7 @@
   function bindDomEvents() {
     dom.startMatchBtn.addEventListener("click", startMatch);
     dom.tutorialBtn.addEventListener("click", () => openTutorial(true));
+    dom.openFormulaComposerBtn.addEventListener("click", () => openFormulaComposer(uiState.composerFocusRuneId));
 
     dom.restartBtn.addEventListener("click", () => {
       stopLoop();
@@ -506,29 +512,78 @@
       if (!human || !human.alive) {
         return;
       }
-      openShopPreview(card.dataset.runeId);
+      openFormulaComposer(card.dataset.runeId);
     });
 
-    dom.shopPreviewCloseBtn.addEventListener("click", closeShopPreview);
-    dom.shopPreviewOverlay.addEventListener("click", (event) => {
-      if (event.target === dom.shopPreviewOverlay) {
-        closeShopPreview();
+    dom.formulaComposerCloseBtn.addEventListener("click", closeFormulaComposer);
+    dom.formulaComposerOverlay.addEventListener("click", (event) => {
+      if (event.target === dom.formulaComposerOverlay) {
+        closeFormulaComposer();
       }
     });
-    dom.shopPreviewBuyBtn.addEventListener("click", () => {
-      if (!state || !uiState.shopPreviewRuneId) {
+
+    dom.composerRuneShelf.addEventListener("click", (event) => {
+      const card = event.target.closest(".composer-rune-card[data-rune-id]");
+      if (!card || !state || state.gameOver) {
         return;
       }
-      const human = getHumanPlayer();
-      if (!human || !human.alive) {
+      uiState.composerFocusRuneId = card.dataset.runeId;
+      uiState.composerMessage = "このルーンを式へドラッグしてください。タップ操作なら上のドロップ欄を押すと追加できます。";
+      renderFormulaComposer();
+      renderShopPanel();
+    });
+
+    dom.composerRuneShelf.addEventListener("dragstart", (event) => {
+      const card = event.target.closest(".composer-rune-card[data-rune-id]");
+      if (!card || card.dataset.disabled === "1") {
+        event.preventDefault();
         return;
       }
-      const success = buyRune(human, uiState.shopPreviewRuneId, false);
-      if (success) {
-        closeShopPreview();
-        render();
-      } else {
-        renderShopPreview();
+      uiState.draggedRuneId = card.dataset.runeId;
+      uiState.composerFocusRuneId = card.dataset.runeId;
+      card.classList.add("is-dragging");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "copy";
+        event.dataTransfer.setData("text/plain", card.dataset.runeId);
+      }
+    });
+
+    dom.composerRuneShelf.addEventListener("dragend", (event) => {
+      const card = event.target.closest(".composer-rune-card[data-rune-id]");
+      uiState.draggedRuneId = null;
+      if (card) {
+        card.classList.remove("is-dragging");
+      }
+      dom.composerDropZone.classList.remove("is-drag-over");
+    });
+
+    dom.composerDropZone.addEventListener("dragover", (event) => {
+      if (!uiState.composerOpen) {
+        return;
+      }
+      event.preventDefault();
+      dom.composerDropZone.classList.add("is-drag-over");
+    });
+
+    dom.composerDropZone.addEventListener("dragleave", (event) => {
+      if (event.target === dom.composerDropZone) {
+        dom.composerDropZone.classList.remove("is-drag-over");
+      }
+    });
+
+    dom.composerDropZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dom.composerDropZone.classList.remove("is-drag-over");
+      const droppedRuneId =
+        event.dataTransfer?.getData("text/plain") || uiState.draggedRuneId || uiState.composerFocusRuneId;
+      if (droppedRuneId) {
+        applyComposerRune(droppedRuneId);
+      }
+    });
+
+    dom.composerDropZone.addEventListener("click", () => {
+      if (uiState.composerFocusRuneId) {
+        applyComposerRune(uiState.composerFocusRuneId);
       }
     });
 
@@ -550,8 +605,8 @@
 
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
-        if (uiState.shopPreviewRuneId) {
-          closeShopPreview();
+        if (uiState.composerOpen) {
+          closeFormulaComposer();
         } else if (tutorialState.open) {
           closeTutorial(true);
         }
@@ -619,7 +674,7 @@
   function renderStaticShop() {
     dom.shopGrid.innerHTML = RUNE_CATALOG.map((rune) => {
       return `
-        <article class="shop-card">
+        <article class="shop-card" data-rune-id="${rune.id}">
           <div class="shop-head">
             <div>
               <strong>${rune.label}</strong>
@@ -631,7 +686,7 @@
             難度 +${formatStat(rune.complexity)} / 前線圧 +${formatStat(rune.attack)} /
             解析 +${formatStat(rune.analysis)}
           </small>
-          <button type="button" data-rune-id="${rune.id}">プレビューを開く</button>
+          <small>クリックで式ポップアップを開きます</small>
         </article>
       `;
     }).join("");
@@ -659,9 +714,9 @@
     dom.frontTargetLabel.textContent = "未設定";
     dom.focusHintLabel.textContent = "隣接セルをクリックすると攻め先を固定できます。";
     dom.affordableCountLabel.textContent = "0個";
-    dom.shopStatus.textContent = "試合開始後、ルーンカードを押すと拡大プレビューから購入できます。";
+    dom.shopStatus.textContent = "試合開始後、式ポップアップへルーンをドラッグして追加できます。";
     dom.formulaTokens.innerHTML = '<span class="token-chip empty">まだ追加されていません</span>';
-    dom.recentRuneLabel.textContent = "ショップでルーンを追加すると、ここに履歴が出ます。";
+    dom.recentRuneLabel.textContent = "式ポップアップを開いてルーンをドラッグすると、ここに履歴が出ます。";
     renderHoverCard();
     updateOracleUi();
     updateStanceButtons("expand");
@@ -671,8 +726,11 @@
     dom.overlayTitle.textContent = title;
     dom.overlayCopy.textContent = copy;
     dom.overlay.classList.add("visible");
-    uiState.shopPreviewRuneId = null;
-    dom.shopPreviewOverlay.classList.remove("visible");
+    uiState.composerOpen = false;
+    uiState.composerFocusRuneId = null;
+    uiState.draggedRuneId = null;
+    uiState.composerMessage = "";
+    dom.formulaComposerOverlay.classList.remove("visible");
     tutorialState.open = false;
     renderTutorial();
   }
@@ -757,6 +815,10 @@
       animationFrameId: null,
       gameOver: false,
     };
+    uiState.composerOpen = false;
+    uiState.composerFocusRuneId = null;
+    uiState.draggedRuneId = null;
+    uiState.composerMessage = "";
 
     dom.victoryLabel.textContent = `${Math.round(WIN_SHARE * 100)}%`;
 
@@ -775,7 +837,8 @@
     }
     hideOverlay();
     if (bootstrapConfig.previewRuneId && RUNE_BY_ID[bootstrapConfig.previewRuneId]) {
-      uiState.shopPreviewRuneId = bootstrapConfig.previewRuneId;
+      uiState.composerOpen = true;
+      uiState.composerFocusRuneId = bootstrapConfig.previewRuneId;
       bootstrapConfig.previewRuneId = null;
     }
     render();
@@ -1684,7 +1747,7 @@
     renderPlayerPanel();
     renderEnemyPanel();
     renderShopPanel();
-    renderShopPreview();
+    renderFormulaComposer();
     renderArchive();
     renderEventLog();
     renderHoverCard();
@@ -1740,7 +1803,7 @@
       : "隣接する敵か中立セルをクリックして設定します。";
     dom.affordableCountLabel.textContent = `${affordable.length}個`;
     dom.shopStatus.textContent = affordable.length
-      ? `いま追加可能: ${affordable.slice(0, 2).map((rune) => rune.label).join(" / ")}`
+      ? `いまドラッグ候補: ${affordable.slice(0, 2).map((rune) => rune.label).join(" / ")}`
       : `次は ${nextRune.label} まであと ${Math.max(1, Math.ceil(nextRune.cost - human.proof))}pt`;
 
     const legendEntries = [
@@ -1802,7 +1865,7 @@
     dom.formulaTokens.classList.toggle("is-updated", isFormulaUpdated);
     dom.recentRuneLabel.textContent = human.lastPurchasedRuneId
       ? `直近で追加: ${RUNE_BY_ID[human.lastPurchasedRuneId]?.label || human.lastPurchasedRuneId}`
-      : "ショップのボタンで、数式に新しい記号や関数を追加できます。";
+      : "式ポップアップを開き、ルーンをドラッグすると数式に新しい記号や関数を追加できます。";
 
     updateStanceButtons(human.stance);
   }
@@ -1852,7 +1915,7 @@
       const disabled = !canBuyRune(human, rune) || state.gameOver || !human.alive;
       const shortfall = Math.max(0, Math.ceil(rune.cost - human.proof));
       return `
-        <article class="shop-card ${uiState.shopPreviewRuneId === rune.id ? "is-selected" : ""}" data-rune-id="${rune.id}">
+        <article class="shop-card ${uiState.composerFocusRuneId === rune.id ? "is-selected" : ""}" data-rune-id="${rune.id}">
           <div class="shop-head">
             <div>
               <strong>${rune.label}</strong>
@@ -1864,41 +1927,77 @@
             難度 +${formatStat(rune.complexity)} / 前線圧 +${formatStat(rune.attack)} /
             守備 +${formatStat(rune.defense)} / 解析 +${formatStat(rune.analysis)}
           </small>
-          <button type="button" data-rune-id="${rune.id}" ${state.gameOver || !human.alive ? "disabled" : ""}>
-            ${disabled ? `プレビュー (${shortfall}pt不足)` : "プレビューして追加"}
-          </button>
+          <small>${disabled ? `${shortfall}pt不足 / クリックで選択` : "クリックで式ポップアップを開く"}</small>
         </article>
       `;
     }).join("");
   }
 
-  function openShopPreview(runeId) {
-    if (!state || !RUNE_BY_ID[runeId]) {
+  function openFormulaComposer(runeId) {
+    if (!state) {
       return;
     }
-    uiState.shopPreviewRuneId = runeId;
+    if (runeId && RUNE_BY_ID[runeId]) {
+      uiState.composerFocusRuneId = runeId;
+    } else if (!uiState.composerFocusRuneId) {
+      uiState.composerFocusRuneId = RUNE_CATALOG[0]?.id ?? null;
+    }
+    uiState.composerOpen = true;
+    uiState.composerMessage = "ルーンカードを式エリアへドラッグすると、その場で式に反映されます。";
     tutorialState.open = false;
     render();
   }
 
-  function closeShopPreview() {
-    uiState.shopPreviewRuneId = null;
-    renderShopPreview();
+  function closeFormulaComposer() {
+    uiState.composerOpen = false;
+    uiState.draggedRuneId = null;
+    uiState.composerMessage = "";
+    renderFormulaComposer();
     renderShopPanel();
   }
 
-  function renderShopPreview() {
-    if (!state || !uiState.shopPreviewRuneId) {
-      dom.shopPreviewOverlay.classList.remove("visible");
+  function applyComposerRune(runeId) {
+    if (!state || !runeId) {
+      return false;
+    }
+    const human = getHumanPlayer();
+    const rune = RUNE_BY_ID[runeId];
+    if (!human || !human.alive || !rune) {
+      return false;
+    }
+
+    uiState.composerFocusRuneId = runeId;
+    uiState.draggedRuneId = null;
+    if (!canBuyRune(human, rune)) {
+      uiState.composerMessage = `証明ポイントが ${Math.max(1, Math.ceil(rune.cost - human.proof))}pt 足りません。`;
+      renderFormulaComposer();
+      renderShopPanel();
+      return false;
+    }
+
+    const success = buyRune(human, runeId, false);
+    if (success) {
+      uiState.composerMessage = `${rune.label} を式へ反映しました。続けて別のルーンも追加できます。`;
+      render();
+    }
+    return success;
+  }
+
+  function renderFormulaComposer() {
+    if (!state || !uiState.composerOpen) {
+      dom.formulaComposerOverlay.classList.remove("visible");
       return;
     }
 
     const human = getHumanPlayer();
-    const rune = RUNE_BY_ID[uiState.shopPreviewRuneId];
+    const fallbackRuneId = RUNE_CATALOG.find((entry) => canBuyRune(human, entry))?.id || RUNE_CATALOG[0]?.id || null;
+    const activeRuneId = RUNE_BY_ID[uiState.composerFocusRuneId] ? uiState.composerFocusRuneId : fallbackRuneId;
+    const rune = activeRuneId ? RUNE_BY_ID[activeRuneId] : null;
     if (!human || !rune) {
-      dom.shopPreviewOverlay.classList.remove("visible");
+      dom.formulaComposerOverlay.classList.remove("visible");
       return;
     }
+    uiState.composerFocusRuneId = rune.id;
 
     const previewRhs = rune.apply(human.rhs);
     const previewStats = calculateFormulaProfile({
@@ -1913,48 +2012,54 @@
       analysis: round(previewStats.analysis - human.stats.analysis),
     };
     const affordable = canBuyRune(human, rune);
-    const activeTarget = human.focusCellId != null ? state.cells[human.focusCellId] : null;
-    const previewMapMarkup = dom.mapGrid.outerHTML.replace("id=\"mapGrid\"", "class=\"map-grid map-grid-preview\"");
-
-    dom.shopPreviewOverlay.classList.add("visible");
-    dom.shopPreviewTitle.textContent = `${rune.label} を追加`;
-    dom.shopPreviewText.textContent = rune.text;
-    dom.shopPreviewCost.textContent = `${rune.cost}pt`;
-    dom.shopPreviewFormula.textContent = `y = ${previewRhs}`;
-    dom.shopPreviewStats.innerHTML = `
-      <div class="shop-preview-stat">
+    dom.formulaComposerOverlay.classList.add("visible");
+    dom.composerProofPill.textContent = `${round(human.proof)}pt`;
+    dom.composerFormula.textContent = formatFormula(human);
+    dom.composerTokenStrip.innerHTML = human.tokens.length
+      ? human.tokens.map((tokenId) => `<span class="token-chip">${RUNE_BY_ID[tokenId]?.label || tokenId}</span>`).join("")
+      : '<span class="token-chip empty">まだ追加されていません</span>';
+    dom.composerSelectedTitle.textContent = `${rune.label} をドラッグ`;
+    dom.composerSelectedCopy.textContent = rune.text;
+    dom.composerPreviewFormula.textContent = `y = ${previewRhs}`;
+    dom.composerStats.innerHTML = `
+      <article class="composer-stat-item">
         <strong>式難度</strong>
         ${human.stats.complexity} → ${previewStats.complexity} (${formatDelta(deltas.complexity)})
-      </div>
-      <div class="shop-preview-stat">
+      </article>
+      <article class="composer-stat-item">
         <strong>前線圧 / 守備</strong>
         ${human.stats.attack} / ${human.stats.defense} → ${previewStats.attack} / ${previewStats.defense}
-      </div>
-      <div class="shop-preview-stat">
+      </article>
+      <article class="composer-stat-item">
         <strong>解析精度</strong>
         ${human.stats.analysis}% → ${previewStats.analysis}% (${formatDelta(deltas.analysis)}%)
-      </div>
+      </article>
     `;
-    dom.shopPreviewAfford.textContent = affordable
-      ? `購入できます。追加後は ${summarizeRuneImpact(rune, deltas)}`
-      : `証明ポイントが ${Math.ceil(rune.cost - human.proof)}pt 足りません。`;
-    dom.shopPreviewBuyBtn.disabled = !affordable || state.gameOver || !human.alive;
-    dom.shopPreviewBuyBtn.textContent = affordable ? "この式を追加する" : "ポイント不足";
-    dom.shopPreviewMap.innerHTML = previewMapMarkup;
-    dom.shopPreviewMeta.innerHTML = `
-      <div class="shop-preview-meta-card">
-        <strong>現在の本拠</strong><br />
-        ${human.capitalCellId != null ? describeCellLong(state.cells[human.capitalCellId]) : "未配置"}
-      </div>
-      <div class="shop-preview-meta-card">
-        <strong>現在の攻め先</strong><br />
-        ${activeTarget ? describeTargetOwner(activeTarget) : "未設定"}
-      </div>
-      <div class="shop-preview-meta-card">
-        <strong>この追加で期待できること</strong><br />
-        ${summarizeRuneImpact(rune, deltas)}
-      </div>
-    `;
+    dom.composerStatus.textContent = uiState.composerMessage || summarizeRuneImpact(rune, deltas);
+    dom.composerDropZone.classList.toggle("is-locked", !affordable);
+    dom.composerDropZone.classList.remove("is-drag-over");
+    dom.composerDropZone.textContent = affordable
+      ? `${rune.label} をここへ落とすと、${rune.cost}pt を消費して式に反映されます。タップ操作ならこの欄を押してください。`
+      : `${rune.label} を追加するには ${Math.ceil(rune.cost - human.proof)}pt 足りません。`;
+    dom.composerRuneShelf.innerHTML = RUNE_CATALOG.map((entry) => {
+      const entryDisabled = !canBuyRune(human, entry) || state.gameOver || !human.alive;
+      const entryShortfall = Math.max(0, Math.ceil(entry.cost - human.proof));
+      return `
+        <article
+          class="composer-rune-card ${entry.id === rune.id ? "is-selected" : ""} ${entryDisabled ? "is-disabled" : ""}"
+          data-rune-id="${entry.id}"
+          data-disabled="${entryDisabled ? "1" : "0"}"
+          draggable="${entryDisabled ? "false" : "true"}"
+        >
+          <div class="composer-rune-top">
+            <strong>${entry.label}</strong>
+            <span class="pill subtle">${entry.cost}pt</span>
+          </div>
+          <p>${entry.text}</p>
+          <small>${entryDisabled ? `${entryShortfall}pt不足` : "ドラッグして式へ追加"}</small>
+        </article>
+      `;
+    }).join("");
   }
 
   function renderArchive() {

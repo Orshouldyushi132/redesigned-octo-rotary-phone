@@ -33,8 +33,122 @@
         </div>
       </header>
 
-      <main class="arena-layout">
-        <section class="board-panel panel">
+      <main class="stack-layout">
+        <section id="formulaStage" class="panel formula-stage">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Player</p>
+              <h2>現在の式</h2>
+            </div>
+            <div class="formula-stage-actions">
+              <div id="territoryLabel" class="pill">0 / 0</div>
+              <button id="openFormulaComposerBtn" class="primary-button" type="button">式ポップアップを開く</button>
+            </div>
+          </div>
+
+          <div class="formula-stage-grid">
+            <div class="formula-stage-main">
+              <div class="formula-block">
+                <div class="formula-label-row">
+                  <span class="formula-caption">現在の式</span>
+                  <span id="capturedCount" class="pill subtle">奪取 0</span>
+                </div>
+                <div id="playerFormula" class="formula-text">y = x</div>
+                <div id="formulaTokens" class="token-strip">
+                  <span class="token-chip empty">まだ追加されていません</span>
+                </div>
+                <p id="recentRuneLabel" class="formula-note">
+                  式ポップアップを開き、ルーンをドラッグするとここに直近の追加が出ます。
+                </p>
+              </div>
+            </div>
+
+            <div class="formula-stage-side">
+              <div class="stat-stack">
+                <div class="stat-row">
+                  <div class="stat-head">
+                    <span>証明ポイント</span>
+                    <strong id="proofLabel">0</strong>
+                  </div>
+                  <div class="meter proof-meter">
+                    <div id="proofBar" class="meter-fill"></div>
+                  </div>
+                </div>
+                <div class="stat-row">
+                  <div class="stat-head">
+                    <span>式難度</span>
+                    <strong id="difficultyLabel">0</strong>
+                  </div>
+                  <div class="meter difficulty-meter">
+                    <div id="difficultyBar" class="meter-fill"></div>
+                  </div>
+                </div>
+                <div class="stat-row">
+                  <div class="stat-head">
+                    <span>解析精度</span>
+                    <strong id="analysisLabel">0%</strong>
+                  </div>
+                  <div class="meter analysis-meter">
+                    <div id="analysisBar" class="meter-fill"></div>
+                  </div>
+                </div>
+                <div class="stat-row">
+                  <div class="stat-head">
+                    <span>前線圧</span>
+                    <strong id="pressureLabel">0</strong>
+                  </div>
+                  <div class="meter pressure-meter">
+                    <div id="pressureBar" class="meter-fill"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="formula-support-grid">
+                <article id="playerBaseCard" class="insight-card accent-player">
+                  <p class="small-label">あなたの本拠</p>
+                  <strong id="playerBaseLabel">未配置</strong>
+                  <span id="playerBaseDetail">青緑の HQ があなたのスタート地点です。</span>
+                </article>
+                <article id="frontTargetCard" class="insight-card accent-focus">
+                  <p class="small-label">前線フォーカス</p>
+                  <strong id="frontTargetLabel">未設定</strong>
+                  <span id="focusHintLabel">隣接セルをクリックすると攻め先を集中できます。</span>
+                </article>
+                <article id="shopSummaryCard" class="insight-card accent-shop">
+                  <p class="small-label">式を追加できる数</p>
+                  <strong id="affordableCountLabel">0個</strong>
+                  <span id="shopStatus">証明ポイントを貯めると、ここにおすすめ追加が出ます。</span>
+                </article>
+              </div>
+
+              <div class="stance-box">
+                <p class="small-label">戦術スタンス</p>
+                <div class="stance-buttons" id="stanceButtons">
+                  <button type="button" data-stance="expand">展開</button>
+                  <button type="button" data-stance="fortify">堅守</button>
+                  <button type="button" data-stance="surge">突破</button>
+                </div>
+                <p id="focusLabel" class="focus-label">前線フォーカス: 未設定</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel shop-stage" id="shopPanel">
+          <div class="panel-heading compact">
+            <div>
+              <p class="panel-kicker">Runes</p>
+              <h2>ショップ</h2>
+            </div>
+            <div class="pill subtle">通貨: 証明ポイント</div>
+          </div>
+          <p class="section-note">
+            ここで候補を見て、式ポップアップの中へドラッグして反映します。カードをクリックすると、そのルーンを選んだ状態でポップアップが開きます。
+          </p>
+          <div id="shopGrid" class="shop-grid"></div>
+        </section>
+
+        <section id="boardStage" class="board-panel panel">
           <div class="panel-heading">
             <div>
               <p class="panel-kicker">Frontline</p>
@@ -50,24 +164,6 @@
                 <strong id="timeLabel">00:00</strong>
               </div>
             </div>
-          </div>
-
-          <div class="board-insights">
-            <article id="playerBaseCard" class="insight-card accent-player">
-              <p class="small-label">あなたの本拠</p>
-              <strong id="playerBaseLabel">未配置</strong>
-              <span id="playerBaseDetail">青緑の HQ があなたのスタート地点です。</span>
-            </article>
-            <article id="frontTargetCard" class="insight-card accent-focus">
-              <p class="small-label">前線フォーカス</p>
-              <strong id="frontTargetLabel">未設定</strong>
-              <span id="focusHintLabel">隣接セルをクリックすると攻め先を集中できます。</span>
-            </article>
-            <article id="shopSummaryCard" class="insight-card accent-shop">
-              <p class="small-label">式を追加できる数</p>
-              <strong id="affordableCountLabel">0個</strong>
-              <span id="shopStatus">証明ポイントを貯めると、ここにおすすめ追加が出ます。</span>
-            </article>
           </div>
 
           <div id="mapLegend" class="map-legend"></div>
@@ -95,81 +191,8 @@
           </div>
         </section>
 
-        <aside class="sidebar">
-          <section class="panel">
-            <div class="panel-heading compact">
-              <div>
-                <p class="panel-kicker">Player</p>
-                <h2>あなたの数式</h2>
-              </div>
-              <div id="territoryLabel" class="pill">0 / 0</div>
-            </div>
-
-            <div class="formula-block">
-              <div class="formula-label-row">
-                <span class="formula-caption">現在の式</span>
-                <span id="capturedCount" class="pill subtle">奪取 0</span>
-              </div>
-              <div id="playerFormula" class="formula-text">y = x</div>
-              <div id="formulaTokens" class="token-strip">
-                <span class="token-chip empty">まだ追加されていません</span>
-              </div>
-              <p id="recentRuneLabel" class="formula-note">
-                ショップで「追加する」を押すと、ここに組み込んだ記号が並びます。
-              </p>
-            </div>
-
-            <div class="stat-stack">
-              <div class="stat-row">
-                <div class="stat-head">
-                  <span>証明ポイント</span>
-                  <strong id="proofLabel">0</strong>
-                </div>
-                <div class="meter proof-meter">
-                  <div id="proofBar" class="meter-fill"></div>
-                </div>
-              </div>
-              <div class="stat-row">
-                <div class="stat-head">
-                  <span>式難度</span>
-                  <strong id="difficultyLabel">0</strong>
-                </div>
-                <div class="meter difficulty-meter">
-                  <div id="difficultyBar" class="meter-fill"></div>
-                </div>
-              </div>
-              <div class="stat-row">
-                <div class="stat-head">
-                  <span>解析精度</span>
-                  <strong id="analysisLabel">0%</strong>
-                </div>
-                <div class="meter analysis-meter">
-                  <div id="analysisBar" class="meter-fill"></div>
-                </div>
-              </div>
-              <div class="stat-row">
-                <div class="stat-head">
-                  <span>前線圧</span>
-                  <strong id="pressureLabel">0</strong>
-                </div>
-                <div class="meter pressure-meter">
-                  <div id="pressureBar" class="meter-fill"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="stance-box">
-              <p class="small-label">戦術スタンス</p>
-              <div class="stance-buttons" id="stanceButtons">
-                <button type="button" data-stance="expand">展開</button>
-                <button type="button" data-stance="fortify">堅守</button>
-                <button type="button" data-stance="surge">突破</button>
-              </div>
-              <p id="focusLabel" class="focus-label">前線フォーカス: 未設定</p>
-            </div>
-          </section>
-
-          <section class="panel">
+        <section class="support-grid">
+          <section id="enemyPanel" class="panel">
             <div class="panel-heading compact">
               <div>
                 <p class="panel-kicker">Intel</p>
@@ -177,20 +200,6 @@
               </div>
             </div>
             <div id="enemyList" class="enemy-list"></div>
-          </section>
-
-          <section class="panel shop-panel" id="shopPanel">
-            <div class="panel-heading compact">
-              <div>
-                <p class="panel-kicker">Runes</p>
-                <h2>ポイントで式を追加</h2>
-              </div>
-              <div class="pill subtle">通貨: 証明ポイント</div>
-            </div>
-            <p class="section-note">
-              ルーンカードをクリックすると、マップ付きの大きいプレビューが開きます。安いものから 1 つずつ足すのがおすすめです。
-            </p>
-            <div id="shopGrid" class="shop-grid"></div>
           </section>
 
           <section class="panel">
@@ -204,46 +213,63 @@
               まだ敵の数式は奪取していません。
             </div>
           </section>
-        </aside>
+        </section>
       </main>
     </div>
 
-    <section id="shopPreviewOverlay" class="shop-preview-overlay" aria-modal="true" role="dialog">
-      <div class="shop-preview-card">
-        <div class="shop-preview-map-card">
-          <div class="shop-preview-topline">
-            <div>
-              <p class="overlay-kicker">Map Preview</p>
-              <h3>現在の戦場と追加後の見込み</h3>
-            </div>
-            <button id="shopPreviewCloseBtn" class="ghost-button" type="button">閉じる</button>
+    <section id="formulaComposerOverlay" class="composer-overlay" aria-modal="true" role="dialog">
+      <div class="composer-card">
+        <div class="composer-header">
+          <div>
+            <p class="overlay-kicker">Formula Popup</p>
+            <h3>ルーンをドラッグして式へ反映</h3>
           </div>
-          <div id="shopPreviewMap" class="shop-preview-map"></div>
-          <div id="shopPreviewMeta" class="shop-preview-meta"></div>
+          <div class="composer-header-actions">
+            <span id="composerProofPill" class="pill">0pt</span>
+            <button id="formulaComposerCloseBtn" class="ghost-button" type="button">閉じる</button>
+          </div>
         </div>
 
-        <div class="shop-preview-detail">
-          <p class="overlay-kicker">Rune Detail</p>
-          <div class="shop-preview-head">
-            <div>
-              <h3 id="shopPreviewTitle">ルーン詳細</h3>
-              <p id="shopPreviewText" class="shop-preview-copy"></p>
+        <div class="composer-current">
+          <div class="formula-label-row">
+            <span class="formula-caption">現在の式</span>
+            <span class="pill subtle">ドロップで即反映</span>
+          </div>
+          <div id="composerFormula" class="composer-formula">y = x</div>
+          <div id="composerTokenStrip" class="token-strip composer-token-strip">
+            <span class="token-chip empty">まだ追加されていません</span>
+          </div>
+          <button id="composerDropZone" class="composer-drop-zone" type="button">
+            ここへルーンをドラッグしてください。タップ操作なら、下で選んだあとここを押します。
+          </button>
+        </div>
+
+        <div class="composer-grid">
+          <div class="composer-shelf-panel">
+            <div class="panel-heading compact">
+              <div>
+                <p class="panel-kicker">Palette</p>
+                <h3>追加できる文字と関数</h3>
+              </div>
             </div>
-            <span id="shopPreviewCost" class="pill">0pt</span>
+            <div id="composerRuneShelf" class="composer-rune-shelf"></div>
           </div>
 
-          <div class="shop-preview-formula-block">
-            <p class="small-label">追加後の式</p>
-            <div id="shopPreviewFormula" class="shop-preview-formula">y = x</div>
-          </div>
+          <aside class="composer-side-panel">
+            <article class="composer-focus-card">
+              <p class="small-label">選択中のルーン</p>
+              <strong id="composerSelectedTitle">+ a</strong>
+              <p id="composerSelectedCopy" class="composer-copy"></p>
+            </article>
 
-          <div id="shopPreviewStats" class="shop-preview-stats"></div>
+            <article class="composer-preview-card">
+              <p class="small-label">反映後の式</p>
+              <div id="composerPreviewFormula" class="composer-preview-formula">y = x</div>
+            </article>
 
-          <p id="shopPreviewAfford" class="shop-preview-afford"></p>
-
-          <div class="shop-preview-actions">
-            <button id="shopPreviewBuyBtn" class="primary-button" type="button">この式を追加する</button>
-          </div>
+            <div id="composerStats" class="composer-stat-list"></div>
+            <p id="composerStatus" class="composer-status"></p>
+          </aside>
         </div>
       </div>
     </section>
